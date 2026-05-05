@@ -1,0 +1,11 @@
+package com.souten.springbootbase.vo.response;
+
+import lombok.Data;
+
+@Data
+public class CategoryVO {
+    private Long id;
+    private String categoryName;
+    private Integer sortOrder;
+    private Integer status;
+}

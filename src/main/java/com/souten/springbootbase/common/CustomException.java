@@ -2,25 +2,28 @@ package com.souten.springbootbase.common;
 
 import com.souten.springbootbase.common.enums.ResultCodeEnum;
 
+/**
+ * 自定义业务异常
+ */
 public class CustomException extends RuntimeException {
 
-    private String code;
+    private Integer code;
 
     public CustomException(ResultCodeEnum resultCodeEnum) {
-        super(resultCodeEnum.msg);
-        this.code = resultCodeEnum.code;
+        super(resultCodeEnum.getDesc());
+        this.code = resultCodeEnum.getCode();
     }
 
-    public CustomException(String code, String msg) {
-        super(msg);
+    public CustomException(Integer code, String message) {
+        super(message);
         this.code = code;
     }
 
-    public String getCode() {
+    public Integer getCode() {
         return code;
     }
 
-    public void setCode(String code) {
+    public void setCode(Integer code) {
         this.code = code;
     }
 }

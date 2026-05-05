@@ -1,0 +1,7 @@
+{
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"tail -40 target/sb.log 2>&1\",\"description\":\"Check startup error log\"}",
+  "error": "Exit code 1\ntail: cannot open 'target/sb.log' for reading: No such file or directory",
+  "timestamp": "2026-05-05T03:50:04.945Z",
+  "retry_count": 1
+}

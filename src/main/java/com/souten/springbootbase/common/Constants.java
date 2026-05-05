@@ -12,6 +12,6 @@ public interface Constants {
 
     String FILE_TYPE_FOLDER = "folder";
 
-    String JWT_SECRET_BASE64 = "Xj3t9G7kP2qR5sB8vF6cN2xZ5bK7dP0sQ2wE5rT7yU9i";
+    String JWT_SECRET_BASE64 = System.getenv().getOrDefault("JWT_SECRET_BASE64", "Xj3t9G7kP2qR5sB8vF6cN2xZ5bK7dP0sQ2wE5rT7yU9i");
 
 }

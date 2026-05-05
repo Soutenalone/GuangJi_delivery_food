@@ -1,0 +1,371 @@
+{
+  "version": "1.0.0",
+  "lastScanned": 1777804582223,
+  "projectRoot": "E:\\making-rubbish\\Delivery-Guang-project\\springBootBase",
+  "techStack": {
+    "languages": [
+      {
+        "name": "Java",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "pom.xml"
+        ]
+      }
+    ],
+    "frameworks": [],
+    "packageManager": "maven",
+    "runtime": null
+  },
+  "build": {
+    "buildCommand": "mvn package -DskipTests -e 2>&1 | grep -A20 \"Caused by\"",
+    "testCommand": null,
+    "lintCommand": null,
+    "devCommand": null,
+    "scripts": {}
+  },
+  "conventions": {
+    "namingStyle": null,
+    "importStyle": null,
+    "testPattern": null,
+    "fileOrganization": null
+  },
+  "structure": {
+    "isMonorepo": false,
+    "workspaces": [],
+    "mainDirectories": [
+      "src"
+    ],
+    "gitBranches": null
+  },
+  "customNotes": [],
+  "directoryMap": {
+    "src": {
+      "path": "src",
+      "purpose": "Source code",
+      "fileCount": 0,
+      "lastAccessed": 1777804582197,
+      "keyFiles": []
+    },
+    "target": {
+      "path": "target",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1777804582198,
+      "keyFiles": [
+        "springBootBase-0.0.1-SNAPSHOT.jar.original",
+        "springBootBase-0.0.1-SNAPSHOT.jar"
+      ]
+    },
+    "src\\test": {
+      "path": "src\\test",
+      "purpose": "Test files",
+      "fileCount": 0,
+      "lastAccessed": 1777804582199,
+      "keyFiles": []
+    }
+  },
+  "hotPaths": [
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\service\\impl\\OrdersServiceImpl.java",
+      "accessCount": 35,
+      "lastAccessed": 1777827659868,
+      "type": "file"
+    },
+    {
+      "path": "",
+      "accessCount": 31,
+      "lastAccessed": 1777952908989,
+      "type": "directory"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\service\\impl\\GoodsServiceImpl.java",
+      "accessCount": 26,
+      "lastAccessed": 1777952761843,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase",
+      "accessCount": 15,
+      "lastAccessed": 1777826392617,
+      "type": "directory"
+    },
+    {
+      "path": "src\\main\\resources\\sql\\h2_init.sql",
+      "accessCount": 13,
+      "lastAccessed": 1777826246196,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\resources\\application.yaml",
+      "accessCount": 13,
+      "lastAccessed": 1777952597355,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\config\\WebMvcConfiguration.java",
+      "accessCount": 11,
+      "lastAccessed": 1777951720096,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\controller\\UserHomeController.java",
+      "accessCount": 9,
+      "lastAccessed": 1777826419522,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\service\\impl\\UserServiceImpl.java",
+      "accessCount": 8,
+      "lastAccessed": 1777825630869,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\vo\\response\\GoodsVO.java",
+      "accessCount": 8,
+      "lastAccessed": 1777826408412,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\controller\\UserProfileController.java",
+      "accessCount": 8,
+      "lastAccessed": 1777826419415,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\entity",
+      "accessCount": 7,
+      "lastAccessed": 1777951379380,
+      "type": "directory"
+    },
+    {
+      "path": "src\\main\\resources\\doc\\响应文档.md",
+      "accessCount": 6,
+      "lastAccessed": 1777821933177,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\resources\\application-dev.yaml",
+      "accessCount": 6,
+      "lastAccessed": 1777824795282,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\controller\\UsersController.java",
+      "accessCount": 6,
+      "lastAccessed": 1777827825279,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\service\\impl\\PermissionServiceImpl.java",
+      "accessCount": 6,
+      "lastAccessed": 1777872362493,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\controller\\OrdersController.java",
+      "accessCount": 6,
+      "lastAccessed": 1777872563971,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\common\\config\\JwtInterceptor.java",
+      "accessCount": 6,
+      "lastAccessed": 1777899491366,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\controller",
+      "accessCount": 6,
+      "lastAccessed": 1777951755915,
+      "type": "directory"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\common\\GlobalExceptionHandler.java",
+      "accessCount": 5,
+      "lastAccessed": 1777806277073,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\entity\\User.java",
+      "accessCount": 5,
+      "lastAccessed": 1777825468974,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\resources\\sql\\create_table.sql",
+      "accessCount": 5,
+      "lastAccessed": 1777951050066,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\controller\\AdminController.java",
+      "accessCount": 5,
+      "lastAccessed": 1777951766552,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\service\\impl\\AdminServiceImpl.java",
+      "accessCount": 5,
+      "lastAccessed": 1777951870918,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\service\\GoodsService.java",
+      "accessCount": 4,
+      "lastAccessed": 1777899347114,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\service\\impl\\ReviewServiceImpl.java",
+      "accessCount": 3,
+      "lastAccessed": 1777805759789,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\entity\\Admin.java",
+      "accessCount": 3,
+      "lastAccessed": 1777821724874,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\controller\\UserOrderController.java",
+      "accessCount": 3,
+      "lastAccessed": 1777825298253,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\common\\Result.java",
+      "accessCount": 3,
+      "lastAccessed": 1777825630678,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\controller\\GoodsController.java",
+      "accessCount": 3,
+      "lastAccessed": 1777827825357,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\utils\\JwtUtil.java",
+      "accessCount": 3,
+      "lastAccessed": 1777872470727,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\vo\\request\\AdminLoginVO.java",
+      "accessCount": 3,
+      "lastAccessed": 1777951778200,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\service\\AdminService.java",
+      "accessCount": 3,
+      "lastAccessed": 1777951849283,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\config",
+      "accessCount": 3,
+      "lastAccessed": 1777952011303,
+      "type": "directory"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\service\\impl\\DashboardServiceImpl.java",
+      "accessCount": 3,
+      "lastAccessed": 1777952627530,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\vo\\response\\UserStatsVO.java",
+      "accessCount": 2,
+      "lastAccessed": 1777804971255,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\service\\UserService.java",
+      "accessCount": 2,
+      "lastAccessed": 1777821588999,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\controller\\DashboardController.java",
+      "accessCount": 2,
+      "lastAccessed": 1777825293054,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\controller\\ReviewsController.java",
+      "accessCount": 2,
+      "lastAccessed": 1777825293722,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\controller\\UserCartController.java",
+      "accessCount": 2,
+      "lastAccessed": 1777825294050,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\controller\\PermissionsController.java",
+      "accessCount": 2,
+      "lastAccessed": 1777825294200,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\vo\\response\\UserVO.java",
+      "accessCount": 1,
+      "lastAccessed": 1777804606110,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\common\\Constants.java",
+      "accessCount": 1,
+      "lastAccessed": 1777804758760,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\vo\\response\\PageVO.java",
+      "accessCount": 1,
+      "lastAccessed": 1777805005496,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\vo\\response\\DashboardStatsVO.java",
+      "accessCount": 1,
+      "lastAccessed": 1777805061077,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\resources\\sql",
+      "accessCount": 1,
+      "lastAccessed": 1777805306611,
+      "type": "directory"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\service\\impl",
+      "accessCount": 1,
+      "lastAccessed": 1777805683553,
+      "type": "directory"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\vo\\request\\GoodsEditVO.java",
+      "accessCount": 1,
+      "lastAccessed": 1777805898850,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\vo\\request\\RoleEditVO.java",
+      "accessCount": 1,
+      "lastAccessed": 1777805898918,
+      "type": "file"
+    },
+    {
+      "path": "src\\main\\java\\com\\souten\\springbootbase\\vo\\request\\UserLoginVO.java",
+      "accessCount": 1,
+      "lastAccessed": 1777821567855,
+      "type": "file"
+    }
+  ],
+  "userDirectives": []
+}

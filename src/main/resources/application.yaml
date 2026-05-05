@@ -13,12 +13,17 @@ server:
 
 # Spring 基础配置
 spring:
+  # 排除 OpenAI Chat 自动配置（仅使用 OpenAI Embedding，Chat 用 Anthropic）
+  autoconfigure:
+    exclude:
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiChatAutoConfiguration
+
   # 数据源配置
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://139.129.50.59:3306/shopping_platform?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=utf8
     username: root
-    password: gq87327ttgyymgqYB3s
+    password: ${DB_PASSWORD:gq87327ttgyymgqYB3s}
     # 连接池配置
     hikari:
       maximum-pool-size: 20
@@ -31,7 +36,7 @@ spring:
     redis:
       host: 139.129.50.59
       port: 6379
-      password: 
+      password:
       database: 0
       timeout: 5000ms
       lettuce:
@@ -46,6 +51,30 @@ spring:
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: GMT+8
+  # Spring AI 配置
+  ai:
+    anthropic:
+      api-key: ak_2wL2384nU2io68p9z84l68aK0HH1F
+      base-url: https://api.longcat.chat
+      chat:
+        options:
+          model: LongCat-Lite
+          temperature: 0.7
+          max-tokens: 2000
+    openai:
+      api-key: ak_2wL2384nU2io68p9z84l68aK0HH1F
+      base-url: https://api.longcat.chat
+      embedding:
+        options:
+          model: text-embedding-3-small
+
+# SpringDoc / Knife4j 配置
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+  packages-to-scan: com.souten.springbootbase.controller
 
 # MyBatis-Plus 配置
 mybatis-plus:
