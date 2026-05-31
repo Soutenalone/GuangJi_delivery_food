@@ -6,32 +6,75 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("orders")
+@TableName("\"order\"")
 public class Orders {
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
+    @TableField("order_no")
     private String orderNo;
 
+    @TableField("user_id")
     private Long userId;
 
+    @TableField("order_time")
+    private LocalDateTime orderTime;
+
+    @TableField("total_amount")
     private BigDecimal totalAmount;
 
-    private String status;
+    @TableField("freight_amount")
+    private BigDecimal freightAmount;
 
+    @TableField("discount_amount")
+    private BigDecimal discountAmount;
+
+    private Integer status;
+
+    @TableField("pay_status")
+    private Integer payStatus;
+
+    @TableField("pay_time")
+    private LocalDateTime payTime;
+
+    @TableField("cancel_time")
+    private LocalDateTime cancelTime;
+
+    @TableField("ship_time")
+    private LocalDateTime shipTime;
+
+    @TableField("finish_time")
+    private LocalDateTime finishTime;
+
+    @TableField("receive_name")
+    private String receiveName;
+
+    @TableField("receive_phone")
+    private String receivePhone;
+
+    @TableField("receive_province")
+    private String receiveProvince;
+
+    @TableField("receive_city")
+    private String receiveCity;
+
+    @TableField("receive_district")
+    private String receiveDistrict;
+
+    @TableField("receive_detail")
+    private String receiveDetail;
+
+    @TableField("logistics_company")
+    private String logisticsCompany;
+
+    @TableField("logistics_tracking_no")
+    private String logisticsTrackingNo;
+
+    @TableField("logistics_status")
+    private Integer logisticsStatus;
+
+    @TableField("remark")
     private String remark;
-
-    @TableField("address_id")
-    private Long addressId;
-
-    @TableField("recipient_name")
-    private String recipientName;
-
-    @TableField("recipient_phone")
-    private String recipientPhone;
-
-    @TableField("recipient_address")
-    private String recipientAddress;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
@@ -41,7 +84,4 @@ public class Orders {
 
     @Version
     private Integer version;
-
-    @TableLogic
-    private Integer deleted;
 }

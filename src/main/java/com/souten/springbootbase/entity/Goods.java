@@ -8,23 +8,23 @@ import java.time.LocalDateTime;
 @Data
 @TableName("goods")
 public class Goods {
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
-    @TableField("name")
-    private String goodsName;
+    @TableField("goods_code")
+    private String goodsCode;
 
-    @TableField("image")
-    private String imageUrl;
+    private String name;
 
-    @TableField("images")
+    private String image;
+
     private String images;
 
     @TableField("category_id")
     private Long categoryId;
 
     @TableField("origin_price")
-    private BigDecimal price;
+    private BigDecimal originPrice;
 
     @TableField("promotion_price")
     private BigDecimal promotionPrice;
@@ -32,11 +32,10 @@ public class Goods {
     @TableField("has_promotion")
     private Integer hasPromotion;
 
-    @TableField("stock")
     private Integer stock;
 
     @TableField("sales_count")
-    private Integer monthlySales;
+    private Integer salesCount;
 
     @TableField("min_purchase")
     private Integer minPurchase;
@@ -50,15 +49,27 @@ public class Goods {
     @TableField("spec_template_id")
     private Integer specTemplateId;
 
-    @TableField("detail")
-    private String description;
+    private String detail;
 
-    @TableField("status")
+    @TableField("sort_order")
+    private Integer sortOrder;
+
     private Integer status;
 
-    @TableField(value = "create_time", fill = FieldFill.INSERT)
+    @TableField("is_hot")
+    private Integer isHot;
+
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 
-    @TableField(value = "update_time", fill = FieldFill.INSERT_UPDATE)
+    @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
+
+    @Version
+    @TableField("version")
+    private Integer version;
+
+    @TableLogic
+    @TableField("deleted")
+    private Integer deleted;
 }

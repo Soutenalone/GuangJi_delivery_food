@@ -5,14 +5,16 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("sys_user_favorite")
+@TableName("collect")
 public class UserFavorite {
 
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
+    @TableField("user_id")
     private Long userId;
 
+    @TableField("goods_id")
     private Long goodsId;
 
     @TableField(fill = FieldFill.INSERT)
@@ -20,10 +22,4 @@ public class UserFavorite {
 
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
-
-    @Version
-    private Integer version;
-
-    @TableLogic
-    private Integer deleted;
 }

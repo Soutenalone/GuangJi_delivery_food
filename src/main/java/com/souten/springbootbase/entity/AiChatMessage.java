@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 @TableName("ai_chat_message")
 public class AiChatMessage {
 
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     @TableField("session_id")

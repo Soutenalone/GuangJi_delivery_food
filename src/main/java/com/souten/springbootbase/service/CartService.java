@@ -10,9 +10,9 @@ public interface CartService {
 
     void addToCart(Long userId, Long goodsId, Integer quantity);
 
-    void updateQuantity(Long id, Integer quantity);
+    void updateQuantity(Long id, Long userId, Integer quantity);
 
-    void deleteCartItem(Long id);
+    void deleteCartItem(Long id, Long userId);
 
     void clearCart(Long userId);
 }

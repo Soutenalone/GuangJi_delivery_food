@@ -6,6 +6,7 @@ import lombok.Data;
 public class CategoryVO {
     private Long id;
     private String categoryName;
+    private String icon;
     private Integer sortOrder;
     private Integer status;
 }

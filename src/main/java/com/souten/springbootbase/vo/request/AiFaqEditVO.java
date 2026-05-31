@@ -8,4 +8,6 @@ import lombok.EqualsAndHashCode;
 public class AiFaqEditVO extends AiFaqAddVO {
 
     private Long id;
+
+    private Integer version;
 }

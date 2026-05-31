@@ -5,12 +5,12 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("sys_user_address")
+@TableName("address")
 public class UserAddress {
-
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
+    @TableField("user_id")
     private Long userId;
 
     private String name;
@@ -25,6 +25,7 @@ public class UserAddress {
 
     private String detail;
 
+    @TableField("is_default")
     private Integer isDefault;
 
     @TableField(fill = FieldFill.INSERT)
@@ -32,10 +33,4 @@ public class UserAddress {
 
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
-
-    @Version
-    private Integer version;
-
-    @TableLogic
-    private Integer deleted;
 }

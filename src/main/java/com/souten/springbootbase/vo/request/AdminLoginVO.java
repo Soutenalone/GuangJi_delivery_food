@@ -11,9 +11,9 @@ public class AdminLoginVO {
     @NotBlank(message = "密码不能为空")
     private String password;
 
-    @NotBlank(message = "验证码不能为空")
     private String captcha;
 
-    @NotBlank(message = "角色不能为空")
+    private String captchaId;
+
     private String role;
 }

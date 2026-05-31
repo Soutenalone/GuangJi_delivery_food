@@ -16,5 +16,7 @@ public class UserVO {
     private BigDecimal totalAmount;
     private Integer orderCount;
     private Integer status;
+    private BigDecimal balance;
     private LocalDateTime createTime;
+    private String password;
 }

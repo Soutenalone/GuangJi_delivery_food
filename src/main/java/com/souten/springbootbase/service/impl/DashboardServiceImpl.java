@@ -26,7 +26,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -61,28 +63,25 @@ public class DashboardServiceImpl implements DashboardService {
         LambdaQueryWrapper<Orders> orderWrapper = new LambdaQueryWrapper<>();
         orderWrapper.ge(Orders::getCreateTime, todayStart);
         orderWrapper.lt(Orders::getCreateTime, todayEnd);
-        orderWrapper.eq(Orders::getDeleted, 0);
         stats.setTodayOrderCount(Math.toIntExact(ordersMapper.selectCount(orderWrapper)));
 
         // 今日销售额 — 使用 SQL SUM 替代内存遍历
         BigDecimal todaySales = ordersMapper.sumTodaySales(todayStart, todayEnd);
         stats.setTodaySales(todaySales != null ? todaySales : BigDecimal.ZERO);
 
-        // 新增用户数（带逻辑删除过滤）
+        // 新增用户数（user 表无逻辑删除字段，直接按时间统计）
         LambdaQueryWrapper<User> userWrapper = new LambdaQueryWrapper<>();
         userWrapper.ge(User::getCreateTime, todayStart);
         userWrapper.lt(User::getCreateTime, todayEnd);
-        userWrapper.eq(User::getDeleted, 0);
         stats.setNewUserCount(Math.toIntExact(userMapper.selectCount(userWrapper)));
 
         // 好评率 — 使用 SQL COUNT 替代全表加载
-        Long totalReviews = reviewMapper.selectCount(new LambdaQueryWrapper<Review>().eq(Review::getDeleted, 0));
+        Long totalReviews = reviewMapper.selectCount(new LambdaQueryWrapper<Review>());
         if (totalReviews == 0) {
             stats.setPositiveRate(BigDecimal.ZERO);
         } else {
             Long positiveReviews = reviewMapper.selectCount(
                     new LambdaQueryWrapper<Review>()
-                            .eq(Review::getDeleted, 0)
                             .ge(Review::getRating, 4));
             BigDecimal positiveRate = new BigDecimal(positiveReviews)
                     .multiply(new BigDecimal(100))
@@ -119,16 +118,16 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     public List<SalesRankVO> getSalesRank() {
         LambdaQueryWrapper<Goods> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.orderByDesc(Goods::getMonthlySales);
-        queryWrapper.last("LIMIT 5");
+        queryWrapper.orderByDesc(Goods::getSalesCount);
+        queryWrapper.last("FETCH FIRST 5 ROWS ONLY");
 
         List<Goods> goodsList = goodsMapper.selectList(queryWrapper);
 
         return goodsList.stream()
                 .map(goods -> {
                     SalesRankVO rank = new SalesRankVO();
-                    rank.setGoodsName(goods.getGoodsName());
-                    rank.setSalesCount(goods.getMonthlySales());
+                    rank.setGoodsName(goods.getName());
+                    rank.setSalesCount(goods.getSalesCount());
                     return rank;
                 })
                 .collect(Collectors.toList());
@@ -137,16 +136,29 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     public List<OrderVO> getRecentOrders() {
         LambdaQueryWrapper<Orders> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(Orders::getDeleted, 0);
         queryWrapper.orderByDesc(Orders::getCreateTime);
-        queryWrapper.last("LIMIT 5");
+        queryWrapper.last("FETCH FIRST 5 ROWS ONLY");
 
         List<Orders> orders = ordersMapper.selectList(queryWrapper);
+
+        List<Long> userIds = orders.stream()
+                .map(Orders::getUserId)
+                .distinct()
+                .collect(Collectors.toList());
+
+        java.util.Map<Long, String> userNameMap = new java.util.LinkedHashMap<>();
+        if (!userIds.isEmpty()) {
+            List<User> users = userMapper.selectBatchIds(userIds);
+            for (User user : users) {
+                userNameMap.put(user.getId(), user.getNickname());
+            }
+        }
 
         return orders.stream()
                 .map(order -> {
                     OrderVO vo = new OrderVO();
                     BeanUtils.copyProperties(order, vo);
+                    vo.setUserName(userNameMap.getOrDefault(order.getUserId(), ""));
                     return vo;
                 })
                 .collect(Collectors.toList());

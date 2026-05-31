@@ -2,11 +2,11 @@ package com.souten.springbootbase.vo.request;
 
 import lombok.Data;
 
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 @Data
 public class OrderStatusUpdateVO {
 
-    @NotBlank
-    private String status;
+    @NotNull(message = "状态不能为空")
+    private Integer status;
 }

@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 @Data
 @TableName("admin")
 public class Admin {
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     private String username;
@@ -16,29 +16,24 @@ public class Admin {
     @JsonIgnore
     private String password;
 
-    private String realName;
+    private String nickname;
 
     private String avatar;
 
-    private Long roleId;
+    private String phone;
+
+    private String email;
+
+    @TableField("role_id")
+    private Integer roleId;
 
     private Integer status;
-
-    private LocalDateTime lastLoginTime;
-
-    private String lastLoginIp;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
-
-    @Version
-    private Integer version;
-
-    @TableLogic
-    private Integer deleted;
 
     @TableField(exist = false)
     private String token;

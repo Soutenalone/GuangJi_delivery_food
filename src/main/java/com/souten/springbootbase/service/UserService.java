@@ -26,4 +26,8 @@ public interface UserService {
     void register(UserRegisterVO vo);
 
     void addUser(User user);
+
+    void recharge(Long userId, java.math.BigDecimal amount);
+
+    boolean resetPassword(String email, String emailCode, String newPassword);
 }

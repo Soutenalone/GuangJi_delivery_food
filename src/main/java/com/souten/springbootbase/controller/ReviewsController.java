@@ -8,6 +8,7 @@ import com.souten.springbootbase.vo.response.PageVO;
 import com.souten.springbootbase.vo.response.ReviewVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.annotation.Resource;
@@ -25,11 +26,8 @@ public class ReviewsController {
     @Resource
     private ReviewService reviewService;
 
-    /**
-     * 评价列表（分页+筛选）
-     * 权限：ADMIN
-     */
     @GetMapping("/list")
+    @PreAuthorize("hasAuthority('review:list')")
     public Result list(@RequestParam(defaultValue = "1") Integer pageNum,
                        @RequestParam(defaultValue = "10") Integer pageSize,
                        @RequestParam(required = false) Integer rating,
@@ -41,20 +39,14 @@ public class ReviewsController {
         return Result.success(pageVO);
     }
 
-    /**
-     * 评价统计
-     * 权限：ADMIN
-     */
     @GetMapping("/stats")
+    @PreAuthorize("hasAuthority('review:list')")
     public Result stats() {
         return Result.success(reviewService.getReviewStats());
     }
 
-    /**
-     * 回复评价
-     * 权限：ADMIN
-     */
     @PostMapping("/{id}/reply")
+    @PreAuthorize("hasAuthority('review:reply')")
     public Result reply(@PathVariable Long id,
                         @Valid @RequestBody ReviewReplyVO vo) {
         reviewService.replyReview(id, vo.getReply());
@@ -62,11 +54,8 @@ public class ReviewsController {
         return Result.success();
     }
 
-    /**
-     * 删除评价
-     * 权限：ADMIN
-     */
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('review:delete')")
     public Result delete(@PathVariable Long id) {
         reviewService.deleteReview(id);
         log.info("删除评价: id={}", id);

@@ -8,6 +8,6 @@ import java.math.BigDecimal;
 public class ReviewStatsVO {
     private BigDecimal avgRating;
     private Integer totalCount;
-    private BigDecimal positiveRate;
-    private Integer pendingReplyCount;
+    private String goodRate;
+    private Integer pendingCount;
 }

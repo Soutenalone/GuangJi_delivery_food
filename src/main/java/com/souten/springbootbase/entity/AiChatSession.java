@@ -9,8 +9,8 @@ import java.time.LocalDateTime;
 @TableName("ai_chat_session")
 public class AiChatSession {
 
-    @TableId(type = IdType.AUTO)
-    private Integer id;
+    @TableId(type = IdType.ASSIGN_ID)
+    private Long id;
 
     @TableField("session_id")
     private String sessionId;

@@ -1,0 +1,27 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "http://localhost:5174",
+      "localStorage": [
+        {
+          "name": "__vue-devtools-frame-state__",
+          "value": "{\"width\":80,\"height\":60,\"top\":0,\"left\":50,\"open\":false,\"route\":\"/\",\"position\":\"bottom\",\"isFirstVisit\":true,\"closeOnOutsideClick\":false,\"minimizePanelInactive\":5000,\"preferShowFloatingPanel\":true,\"reduceMotion\":false}"
+        },
+        {
+          "name": "token",
+          "value": "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiIxLVNVUEVSX0FETUlOLWRhc2hib2FyZDp2aWV3LGdvb2RzOmxpc3QsZ29vZHM6YWRkLGdvb2RzOmVkaXQsZ29vZHM6ZGVsZXRlLG9yZGVyOmxpc3Qsb3JkZXI6ZGV0YWlsLG9yZGVyOmFjY2VwdCxvcmRlcjpjYW5jZWwsb3JkZXI6c3RhdHVzLHVzZXI6bGlzdCx1c2VyOmVkaXQsdXNlcjpkZWxldGUscmV2aWV3Omxpc3QscmV2aWV3OnJlcGx5LHJldmlldzpkZWxldGUsc3lzdGVtOmxpc3Qsc3lzdGVtOmFkZCxzeXN0ZW06ZWRpdCxzeXN0ZW06ZGVsZXRlLHN5c3RlbTp0cmVlLG9yZGVyOmVkaXQiLCJleHAiOjE3NzkwOTY0MDF9.wtb87I8Fr6k9yddUrkchqEwrH75MdnnDBKwxoWj7Nu0"
+        },
+        {
+          "name": "adminInfo",
+          "value": "{\"username\":\"admin\",\"role\":\"SUPER_ADMIN\",\"roleName\":\"超级管理员\",\"permissions\":[\"dashboard:view\",\"goods:list\",\"goods:add\",\"goods:edit\",\"goods:delete\",\"order:list\",\"order:detail\",\"order:accept\",\"order:cancel\",\"order:status\",\"user:list\",\"user:edit\",\"user:delete\",\"review:list\",\"review:reply\",\"review:delete\",\"system:list\",\"system:add\",\"system:edit\",\"system:delete\",\"system:tree\",\"order:edit\"],\"menus\":[{\"module\":\"dashboard\",\"name\":\"控制台\"},{\"module\":\"goods\",\"name\":\"商品管理\"},{\"module\":\"order\",\"name\":\"订单管理\"},{\"module\":\"user\",\"name\":\"用户管理\"},{\"module\":\"review\",\"name\":\"评价管理\"},{\"module\":\"system\",\"name\":\"权限管理\"}]}"
+        },
+        {
+          "name": "__vue-devtools-theme__",
+          "value": "auto"
+        }
+      ],
+      "sessionStorage": []
+    }
+  ]
+}

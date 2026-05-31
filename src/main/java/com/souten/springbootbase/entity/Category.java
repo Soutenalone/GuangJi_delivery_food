@@ -7,30 +7,33 @@ import java.time.LocalDateTime;
 @Data
 @TableName("category")
 public class Category {
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
-    @TableField("name")
-    private String categoryName;
+    private String name;
 
     @TableField("parent_id")
     private Integer parentId;
 
-    @TableField("path")
     private String path;
 
-    @TableField("icon")
     private String icon;
 
-    @TableField("sort")
-    private Integer sortOrder;
+    private Integer sort;
 
-    @TableField("status")
     private Integer status;
 
-    @TableField(value = "create_time", fill = FieldFill.INSERT)
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 
-    @TableField(value = "update_time", fill = FieldFill.INSERT_UPDATE)
+    @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
+
+    @Version
+    @TableField("version")
+    private Integer version;
+
+    @TableLogic
+    @TableField("deleted")
+    private Integer deleted;
 }

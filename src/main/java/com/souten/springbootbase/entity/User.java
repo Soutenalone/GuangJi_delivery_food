@@ -7,40 +7,57 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("sys_user")
+@TableName("\"user\"")
 public class User {
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
+    @TableField("id")
     private Long id;
 
-    private String nickname;
-
-    private String email;
-
-    private String phone;
+    @TableField("username")
+    private String username;
 
     @JsonIgnore
+    @TableField("password")
     private String password;
 
+    @TableField("nickname")
+    private String nickname;
+
+    @TableField("avatar")
     private String avatar;
 
-    private String memberLevel;
+    @TableField("phone")
+    private String phone;
 
-    private BigDecimal totalAmount;
+    @TableField("email")
+    private String email;
 
-    private Integer orderCount;
+    @TableField("vip_level")
+    private Integer vipLevel;
 
+    @TableField("points")
+    private Integer points;
+
+    @TableField("balance")
+    private BigDecimal balance;
+
+    @TableField("login_type")
+    private Integer loginType;
+
+    @TableField("last_login_time")
+    private LocalDateTime lastLoginTime;
+
+    @TableField("status")
     private Integer status;
 
-    @TableField(fill = FieldFill.INSERT)
+    @TableField(value = "create_time", fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 
-    @TableField(fill = FieldFill.INSERT_UPDATE)
+    @TableField(value = "update_time", fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
 
-    @Version
-    private Integer version;
-
     @TableLogic
+    @TableField("deleted")
     private Integer deleted;
 
     @TableField(exist = false)

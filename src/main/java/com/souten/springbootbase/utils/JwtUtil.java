@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
+import java.util.List;
 
 /**
  * Token 工具类
@@ -26,9 +27,25 @@ public class JwtUtil {
         SecretKey key = Keys.hmacShaKeyFor(sign.getBytes());
         return Jwts.builder()
                 .setAudience(data)
-                .setExpiration(DateUtil.offsetHour(new Date(), 2))
+                .setExpiration(DateUtil.offsetHour(new Date(), 26280))
                 .signWith(key, SignatureAlgorithm.HS256)
                 .compact();
+    }
+
+    /**
+     * 生成携带权限列表的 token
+     * @param userId 用户ID
+     * @param roleKey 角色标识
+     * @param permissions 权限列表（格式：module:action）
+     * @param sign 签名密钥（用户密码）
+     * @return JWT token
+     */
+    public static String createTokenWithPermissions(String userId, String roleKey,
+            List<String> permissions, String sign) {
+        String permStr = permissions != null && !permissions.isEmpty()
+                ? String.join(",", permissions) : "";
+        String data = userId + "-" + roleKey + "-" + permStr;
+        return createToken(data, sign);
     }
 
     /**

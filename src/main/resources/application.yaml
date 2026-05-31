@@ -1,74 +1,64 @@
-# 服务器配置
 server:
-  port: 8080
+  port: 8090
   servlet:
     encoding:
       charset: UTF-8
       enabled: true
       force: true
-    context-path: /
-    multipart:
-      max-file-size: 50MB
-      max-request-size: 50MB
+  tomcat:
+    uri-encoding: UTF-8
 
-# Spring 基础配置
 spring:
-  # 排除 OpenAI Chat 自动配置（仅使用 OpenAI Embedding，Chat 用 Anthropic）
-  autoconfigure:
-    exclude:
-      - org.springframework.ai.model.openai.autoconfigure.OpenAiChatAutoConfiguration
-
-  # 数据源配置
+  config:
+    import: optional:file:../application-local.yaml
+  sql:
+    init:
+      mode: never
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 5MB
+      max-request-size: 5MB
+      file-size-threshold: 0
   datasource:
-    driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://139.129.50.59:3306/shopping_platform?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=utf8
-    username: root
-    password: ${DB_PASSWORD:gq87327ttgyymgqYB3s}
-    # 连接池配置
-    hikari:
-      maximum-pool-size: 20
-      minimum-idle: 5
-      idle-timeout: 300000
-      connection-timeout: 20000
-      max-lifetime: 1800000
-  # Redis 配置
+    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://139.129.50.59:5432/shopping_platform?currentSchema=public&useUnicode=true&characterEncoding=utf-8
+    username: postgres
   data:
     redis:
-      host: 139.129.50.59
+      host: picked-lamprey-76474.upstash.io
       port: 6379
-      password:
       database: 0
       timeout: 5000ms
+      ssl:
+        enabled: true
       lettuce:
         pool:
-          enabled: true
           max-active: 8
           max-idle: 8
           min-idle: 0
           max-wait: -1ms
-        shutdown-timeout: 100ms
-  # JSON 全局配置
-  jackson:
-    date-format: yyyy-MM-dd HH:mm:ss
-    time-zone: GMT+8
-  # Spring AI 配置
   ai:
-    anthropic:
-      api-key: ak_2wL2384nU2io68p9z84l68aK0HH1F
-      base-url: https://api.longcat.chat
+    openai:
+      base-url: https://api.siliconflow.cn
+      connect-timeout: 60s
+      read-timeout: 300s
       chat:
         options:
-          model: LongCat-Lite
-          temperature: 0.7
-          max-tokens: 2000
-    openai:
-      api-key: ak_2wL2384nU2io68p9z84l68aK0HH1F
-      base-url: https://api.longcat.chat
+          model: THUDM/GLM-4-9B-0414
       embedding:
+        api-key: ${SPRING_AI_EMBEDDING_API_KEY:}
+        base-url: https://api.siliconflow.cn
         options:
-          model: text-embedding-3-small
+          model: BAAI/bge-m3
+    retry:
+      max-attempts: 3
+      on-status-codes: 429,500,502,503
+      backoff:
+        initial-interval: 2s
+        multiplier: 2
+        max-interval: 30s
 
-# SpringDoc / Knife4j 配置
 springdoc:
   api-docs:
     path: /v3/api-docs
@@ -76,27 +66,42 @@ springdoc:
     path: /swagger-ui.html
   packages-to-scan: com.souten.springbootbase.controller
 
-# MyBatis-Plus 配置
 mybatis-plus:
-  # Mapper 文件位置
   mapper-locations: classpath*:/mapper/**/*.xml
-  # 类型别名包
   type-aliases-package: com.souten.springbootbase.entity
-  # 全局配置
   global-config:
     db-config:
-      id-type: ASSIGN_ID
+      id-type: AUTO
       logic-delete-field: deleted
       logic-delete-value: 1
       logic-not-delete-value: 0
-  # 原生 MyBatis 配置
   configuration:
-    map-underscore-to-camel-case: false  # 数据库已使用驼峰，不需要转换
-    cache-enabled: true
-    lazy-loading-enabled: true
-    multiple-result-sets-enabled: true
-    use-column-label: true
-    use-generated-keys: true
-    default-executor-type: reuse
-    default-statement-timeout: 25000
+    map-underscore-to-camel-case: true
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+jwt:
+  secret-key: ${JWT_SECRET_KEY:}
+  expiration-hours: 24
+
+app:
+  cors:
+    allowed-origins: http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176
+
+cloudflare:
+  r2:
+    upload-proxy: https://upload.5525594.xyz
+    custom-domain: https://img.5525594.xyz
+    dish-folder: images
+    avatar-folder: user
+
+logging:
+  level:
+    com.souten.springbootbase: DEBUG
+    com.souten.springbootbase.config.JwtAuthenticationFilter: DEBUG
+    org.springframework.ai: DEBUG
+    org.springframework.web.reactive: DEBUG
+  file:
+    name: backend.log
+  pattern:
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+    console: "%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"

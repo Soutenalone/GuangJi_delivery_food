@@ -7,14 +7,23 @@ import java.time.LocalDateTime;
 @Data
 @TableName("review")
 public class Review {
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
+    @TableField("user_id")
     private Long userId;
 
+    @TableField("order_id")
     private Long orderId;
 
+    @TableField("goods_id")
     private Long goodsId;
+
+    @TableField("goods_name")
+    private String goodsName;
+
+    @TableField("goods_image")
+    private String goodsImage;
 
     private Integer rating;
 
@@ -22,8 +31,10 @@ public class Review {
 
     private String images;
 
-    private String reply;
+    @TableField("reply_content")
+    private String replyContent;
 
+    @TableField("reply_time")
     private LocalDateTime replyTime;
 
     private Integer status;
@@ -33,10 +44,4 @@ public class Review {
 
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
-
-    @Version
-    private Integer version;
-
-    @TableLogic
-    private Integer deleted;
 }

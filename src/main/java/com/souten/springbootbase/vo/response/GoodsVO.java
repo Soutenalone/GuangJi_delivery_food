@@ -14,10 +14,12 @@ public class GoodsVO {
     private Long categoryId;
     private String categoryName;
     private BigDecimal price;
+    private BigDecimal originalPrice;
     private Integer stock;
     private Integer monthlySales;
     private String imageUrl;
     private Integer status;
+    private Integer isHot;
     private Integer sortOrder;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;

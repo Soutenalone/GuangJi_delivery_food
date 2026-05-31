@@ -12,6 +12,8 @@ public enum RoleEnum {
     ORDER_ADMIN("ORDER_ADMIN", "订单管理员"),
     // 商品管理员
     GOODS_ADMIN("GOODS_ADMIN", "商品管理员"),
+    // 访客管理员（具有除角色权限修改外的所有权限）
+    GUEST_ADMIN("GUEST_ADMIN", "访客管理员"),
     // 普通用户
     USER("USER", "普通用户");
 

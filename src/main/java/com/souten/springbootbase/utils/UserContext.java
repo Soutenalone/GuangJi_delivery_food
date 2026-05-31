@@ -9,7 +9,11 @@ public final class UserContext {
     private UserContext() {}
 
     public static Long getUserId() {
-        return (Long) getRequest().getAttribute("userId");
+        Object val = getRequest().getAttribute("userId");
+        if (val == null) return null;
+        if (val instanceof Long) return (Long) val;
+        if (val instanceof Integer) return ((Integer) val).longValue();
+        return Long.valueOf(val.toString());
     }
 
     public static String getRole() {

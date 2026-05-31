@@ -13,9 +13,9 @@ public interface UserAddressService {
 
     void addAddress(Long userId, AddressCreateVO vo);
 
-    void updateAddress(Long id, AddressCreateVO vo);
+    void updateAddress(Long id, Long userId, AddressCreateVO vo);
 
-    void deleteAddress(Long id);
+    void deleteAddress(Long id, Long userId);
 
     void setDefaultAddress(Long userId, Long id);
 }

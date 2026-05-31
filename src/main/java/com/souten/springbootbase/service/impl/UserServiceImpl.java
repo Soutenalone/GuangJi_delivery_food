@@ -5,10 +5,13 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.souten.springbootbase.common.CustomException;
 import com.souten.springbootbase.common.enums.ResultCodeEnum;
+import com.souten.springbootbase.config.JwtSecurityConfig;
+import com.souten.springbootbase.entity.Admin;
 import com.souten.springbootbase.entity.User;
+import com.souten.springbootbase.mapper.AdminMapper;
 import com.souten.springbootbase.mapper.UserMapper;
 import com.souten.springbootbase.service.UserService;
-import com.souten.springbootbase.utils.JwtUtil;
+import com.souten.springbootbase.util.EmailCodeSender;
 import com.souten.springbootbase.vo.request.UserEditVO;
 import com.souten.springbootbase.vo.request.UserLoginVO;
 import com.souten.springbootbase.vo.request.UserRegisterVO;
@@ -20,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import jakarta.annotation.Resource;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Service
@@ -29,6 +33,15 @@ public class UserServiceImpl implements UserService {
 
     @Resource
     private UserMapper userMapper;
+
+    @Resource
+    private AdminMapper adminMapper;
+
+    @Resource
+    private EmailCodeSender emailCodeSender;
+
+    @Resource
+    private JwtSecurityConfig jwtSecurityConfig;
 
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
@@ -41,9 +54,6 @@ public class UserServiceImpl implements UserService {
         }
         if (StringUtils.hasText(phone)) {
             queryWrapper.like(User::getPhone, phone);
-        }
-        if (StringUtils.hasText(memberLevel)) {
-            queryWrapper.eq(User::getMemberLevel, memberLevel);
         }
         if (status != null) {
             queryWrapper.eq(User::getStatus, status);
@@ -86,14 +96,11 @@ public class UserServiceImpl implements UserService {
         if (StringUtils.hasText(vo.getNickname())) {
             updateWrapper.set(User::getNickname, vo.getNickname());
         }
-        if (StringUtils.hasText(vo.getEmail())) {
-            updateWrapper.set(User::getEmail, vo.getEmail());
-        }
         if (StringUtils.hasText(vo.getPhone())) {
             updateWrapper.set(User::getPhone, vo.getPhone());
         }
-        if (StringUtils.hasText(vo.getMemberLevel())) {
-            updateWrapper.set(User::getMemberLevel, vo.getMemberLevel());
+        if (StringUtils.hasText(vo.getPassword())) {
+            updateWrapper.set(User::getPassword, passwordEncoder.encode(vo.getPassword()));
         }
 
         userMapper.update(null, updateWrapper);
@@ -115,7 +122,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public User login(UserLoginVO vo) {
         LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(User::getPhone, vo.getPhone());
+        queryWrapper.eq(User::getEmail, vo.getEmail());
         User user = userMapper.selectOne(queryWrapper);
 
         if (user == null) {
@@ -126,17 +133,22 @@ public class UserServiceImpl implements UserService {
             throw new CustomException(ResultCodeEnum.USER_ACCOUNT_ERROR);
         }
 
-        // 生成token: audience=userId-role, sign=password (CLAUDE.md规范)
-        String token = JwtUtil.createToken(user.getId() + "-USER", user.getPassword());
+        String token = jwtSecurityConfig.createToken(user.getId() + "-USER");
         user.setToken(token);
 
-        log.info("用户登录: userId={}, phone={}", user.getId(), vo.getPhone());
+        log.info("用户登录: userId={}, email={}", user.getId(), vo.getEmail());
         return user;
     }
 
     @Override
     public void register(UserRegisterVO vo) {
-        // 检查手机号是否已注册
+        // 校验邮箱验证码
+        boolean codeValid = emailCodeSender.verifyCode(vo.getEmail(), vo.getEmailCode());
+        if (!codeValid) {
+            log.warn("用户注册邮箱验证码校验失败: email={}", vo.getEmail());
+            throw new CustomException(ResultCodeEnum.EMAIL_CODE_ERROR);
+        }
+
         LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(User::getPhone, vo.getPhone());
         User existUser = userMapper.selectOne(queryWrapper);
@@ -146,11 +158,9 @@ public class UserServiceImpl implements UserService {
 
         User user = new User();
         user.setPhone(vo.getPhone());
+        user.setEmail(vo.getEmail());
         user.setNickname(vo.getNickname());
         user.setPassword(passwordEncoder.encode(vo.getPassword()));
-        user.setMemberLevel("NORMAL");
-        user.setTotalAmount(java.math.BigDecimal.ZERO);
-        user.setOrderCount(0);
         user.setStatus(1);
         userMapper.insert(user);
 
@@ -159,7 +169,6 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public void addUser(User user) {
-        // 检查手机号是否已注册
         LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(User::getPhone, user.getPhone());
         User existUser = userMapper.selectOne(queryWrapper);
@@ -172,16 +181,64 @@ public class UserServiceImpl implements UserService {
         } else {
             user.setPassword(passwordEncoder.encode("123456"));
         }
-        if (user.getMemberLevel() == null) {
-            user.setMemberLevel("NORMAL");
-        }
         if (user.getStatus() == null) {
             user.setStatus(1);
         }
-        user.setTotalAmount(java.math.BigDecimal.ZERO);
-        user.setOrderCount(0);
         userMapper.insert(user);
 
         log.info("管理员新增用户: userId={}, phone={}, nickname={}", user.getId(), user.getPhone(), user.getNickname());
+    }
+
+    @Override
+    public boolean resetPassword(String email, String emailCode, String newPassword) {
+        boolean codeValid = emailCodeSender.verifyCode(email, emailCode);
+        if (!codeValid) {
+            log.warn("忘记密码邮箱验证码校验失败: email={}", email);
+            throw new CustomException(ResultCodeEnum.EMAIL_CODE_ERROR);
+        }
+
+        String encodedPassword = passwordEncoder.encode(newPassword);
+
+        LambdaQueryWrapper<User> userQueryWrapper = new LambdaQueryWrapper<>();
+        userQueryWrapper.eq(User::getEmail, email);
+        User user = userMapper.selectOne(userQueryWrapper);
+        if (user == null) {
+            throw new CustomException(ResultCodeEnum.USER_NOT_EXIST_ERROR);
+        }
+
+        LambdaUpdateWrapper<User> userUpdateWrapper = new LambdaUpdateWrapper<>();
+        userUpdateWrapper.eq(User::getId, user.getId())
+                .set(User::getPassword, encodedPassword);
+        userMapper.update(null, userUpdateWrapper);
+
+        LambdaQueryWrapper<Admin> adminQueryWrapper = new LambdaQueryWrapper<>();
+        adminQueryWrapper.eq(Admin::getEmail, email);
+        Admin admin = adminMapper.selectOne(adminQueryWrapper);
+        if (admin != null) {
+            LambdaUpdateWrapper<Admin> adminUpdateWrapper = new LambdaUpdateWrapper<>();
+            adminUpdateWrapper.eq(Admin::getId, admin.getId())
+                    .set(Admin::getPassword, encodedPassword);
+            adminMapper.update(null, adminUpdateWrapper);
+            log.info("同步更新管理员密码: adminId={}, email={}", admin.getId(), email);
+        }
+
+        log.info("用户重置密码成功: userId={}, email={}", user.getId(), email);
+        return true;
+    }
+
+    @Override
+    public void recharge(Long userId, BigDecimal amount) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new CustomException(ResultCodeEnum.PARAM_ERROR);
+        }
+        User user = getUserById(userId);
+        if (user == null) {
+            throw new CustomException(ResultCodeEnum.USER_NOT_EXIST_ERROR);
+        }
+        LambdaUpdateWrapper<User> updateWrapper = new LambdaUpdateWrapper<>();
+        updateWrapper.eq(User::getId, userId)
+                .set(User::getBalance, (user.getBalance() != null ? user.getBalance() : BigDecimal.ZERO).add(amount));
+        userMapper.update(null, updateWrapper);
+        log.info("用户充值: userId={}, amount={}", userId, amount);
     }
 }

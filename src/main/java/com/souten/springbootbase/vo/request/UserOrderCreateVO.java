@@ -15,4 +15,13 @@ public class UserOrderCreateVO {
     private List<Long> cartIds;
 
     private String payMethod;
+
+    // 用户优惠券ID（user_coupon 表的 id），null 表示不使用
+    private Long couponId;
+
+    // 立即购买模式：商品ID（cartIds 为空时使用）
+    private Long buyNowGoodsId;
+
+    // 立即购买模式：购买数量，默认 1
+    private Integer buyNowQuantity = 1;
 }

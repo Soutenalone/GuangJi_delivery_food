@@ -12,9 +12,7 @@ public class UserEditVO {
 
     private String nickname;
 
-    private String email;
-
     private String phone;
 
-    private String memberLevel;
+    private String password;
 }

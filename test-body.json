@@ -1,0 +1,5 @@
+{
+  "model": "LongCat-Flash-Chat",
+  "messages": [{"role": "user", "content": "你好"}],
+  "max_tokens": 100
+}

@@ -6,6 +6,7 @@ import com.souten.springbootbase.vo.request.RoleAddVO;
 import com.souten.springbootbase.vo.request.RoleEditVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.annotation.Resource;
@@ -13,9 +14,11 @@ import jakarta.validation.Valid;
 
 /**
  * 权限管理 Controller
+ * 所有接口仅 SUPER_ADMIN 可访问
  */
 @RestController
 @RequestMapping("/api/permissions")
+@PreAuthorize("hasRole('SUPER_ADMIN')")
 public class PermissionsController {
 
     private static final Logger log = LoggerFactory.getLogger(PermissionsController.class);
@@ -25,7 +28,6 @@ public class PermissionsController {
 
     /**
      * 角色列表
-     * 权限：ADMIN
      */
     @GetMapping("/roles")
     public Result roles() {
@@ -34,7 +36,6 @@ public class PermissionsController {
 
     /**
      * 新增角色
-     * 权限：ADMIN / SUPER_ADMIN
      */
     @PostMapping("/roles/add")
     public Result addRole(@Valid @RequestBody RoleAddVO vo) {
@@ -44,8 +45,7 @@ public class PermissionsController {
     }
 
     /**
-     * 编辑角色
-     * 权限：ADMIN / SUPER_ADMIN
+     * 编辑角色（含权限配置）
      */
     @PutMapping("/roles/edit")
     public Result editRole(@Valid @RequestBody RoleEditVO vo) {
@@ -56,7 +56,6 @@ public class PermissionsController {
 
     /**
      * 删除角色
-     * 权限：SUPER_ADMIN
      */
     @DeleteMapping("/roles/{id}")
     public Result deleteRole(@PathVariable Long id) {
@@ -66,8 +65,7 @@ public class PermissionsController {
     }
 
     /**
-     * 权限树
-     * 权限：ADMIN
+     * 权限树（所有角色的权限并集）
      */
     @GetMapping("/tree")
     public Result tree() {

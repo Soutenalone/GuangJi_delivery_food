@@ -9,7 +9,7 @@ import java.util.List;
 
 public interface GoodsService {
 
-    Page<GoodsVO> getGoodsList(Integer pageNum, Integer pageSize, String goodsName, Long categoryId, Integer status);
+    Page<GoodsVO> getGoodsList(Integer pageNum, Integer pageSize, String goodsName, Long categoryId, Integer status, Integer isHot, String sortBy);
 
     GoodsVO getGoodsById(Long id);
 
@@ -20,6 +20,8 @@ public interface GoodsService {
     void deleteGoods(Long id);
 
     void batchUpdateStatus(List<Long> ids, Integer status);
+
+    void batchUpdateHot(List<Long> ids, Integer isHot);
 
     List<CategoryVO> getCategoryList();
 }

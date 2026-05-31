@@ -13,9 +13,6 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import java.util.List;
 
-/**
- * 用户端购物车接口
- */
 @RestController
 @RequestMapping("/api/user/cart")
 public class UserCartController {
@@ -25,52 +22,45 @@ public class UserCartController {
     @Resource
     private CartService cartService;
 
-    /**
-     * 获取购物车列表
-     */
     @GetMapping("/list")
-    public Result list(@RequestAttribute("userId") Integer userId) {
-        List<CartVO> list = cartService.getCartList(userId.longValue());
+    public Result list(@RequestAttribute("userId") Long userId) {
+        List<CartVO> list = cartService.getCartList(userId);
         return Result.success(list);
     }
 
-    /**
-     * 添加到购物车
-     */
     @PostMapping("/add")
-    public Result add(@RequestAttribute("userId") Integer userId,
+    public Result add(@RequestAttribute("userId") Long userId,
                       @Valid @RequestBody CartAddVO vo) {
-        cartService.addToCart(userId.longValue(), vo.getGoodsId(), vo.getQuantity());
+        cartService.addToCart(userId, vo.getGoodsId(), vo.getQuantity());
         log.info("添加购物车: userId={}, goodsId={}, quantity={}", userId, vo.getGoodsId(), vo.getQuantity());
         return Result.success();
     }
 
-    /**
-     * 更新购物车数量
-     */
     @PutMapping("/update")
-    public Result update(@Valid @RequestBody CartUpdateVO vo) {
-        cartService.updateQuantity(vo.getId(), vo.getQuantity());
-        log.info("更新购物车: id={}, quantity={}", vo.getId(), vo.getQuantity());
+    public Result update(@RequestAttribute("userId") Long userId, @Valid @RequestBody CartUpdateVO vo) {
+        cartService.updateQuantity(vo.getId(), userId, vo.getQuantity());
+        log.info("更新购物车: id={}, userId={}, quantity={}", vo.getId(), userId, vo.getQuantity());
         return Result.success();
     }
 
-    /**
-     * 删除购物车商品
-     */
     @DeleteMapping("/{id}")
-    public Result delete(@PathVariable Long id) {
-        cartService.deleteCartItem(id);
-        log.info("删除购物车: id={}", id);
+    public Result delete(@RequestAttribute("userId") Long userId, @PathVariable Long id) {
+        cartService.deleteCartItem(id, userId);
+        log.info("删除购物车: id={}, userId={}", id, userId);
         return Result.success();
     }
 
     /**
-     * 清空购物车
+     * 删除购物车（参数兼容：/api/user/cart/delete?id=xxx）
      */
+    @DeleteMapping("/delete")
+    public Result deleteByParam(@RequestAttribute("userId") Long userId, @RequestParam Long id) {
+        return delete(userId, id);
+    }
+
     @DeleteMapping("/clear")
-    public Result clear(@RequestAttribute("userId") Integer userId) {
-        cartService.clearCart(userId.longValue());
+    public Result clear(@RequestAttribute("userId") Long userId) {
+        cartService.clearCart(userId);
         log.info("清空购物车: userId={}", userId);
         return Result.success();
     }

@@ -25,10 +25,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * 评价 Service 实现
- * 优化：使用 SQL COUNT 替代全表加载计算统计
- */
 @Service
 public class ReviewServiceImpl implements ReviewService {
 
@@ -43,7 +39,6 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     public Page<ReviewVO> getReviewList(Integer pageNum, Integer pageSize, Integer rating, Integer status) {
         LambdaQueryWrapper<Review> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(Review::getDeleted, 0);
 
         if (rating != null) {
             queryWrapper.eq(Review::getRating, rating);
@@ -57,7 +52,7 @@ public class ReviewServiceImpl implements ReviewService {
         Page<Review> reviewPage = reviewMapper.selectPage(new Page<>(pageNum, pageSize), queryWrapper);
 
         List<Long> userIds = reviewPage.getRecords().stream()
-                .map(Review::getUserId)
+                .map(r -> r.getUserId().longValue())
                 .distinct()
                 .collect(Collectors.toList());
 
@@ -74,7 +69,17 @@ public class ReviewServiceImpl implements ReviewService {
         List<ReviewVO> voList = new ArrayList<>();
         for (Review review : reviewPage.getRecords()) {
             ReviewVO vo = new ReviewVO();
-            BeanUtils.copyProperties(review, vo);
+            vo.setId(review.getId());
+            vo.setUserId(review.getUserId());
+            vo.setOrderId(review.getOrderId());
+            vo.setGoodsId(review.getGoodsId());
+            vo.setRating(review.getRating());
+            vo.setContent(review.getContent());
+            vo.setImages(review.getImages());
+            vo.setReply(review.getReplyContent());
+            vo.setReplyTime(review.getReplyTime());
+            vo.setStatus(review.getStatus());
+            vo.setCreateTime(review.getCreateTime());
             vo.setUserName(userNameMap.getOrDefault(review.getUserId(), ""));
             vo.setUserAvatar(userAvatarMap.getOrDefault(review.getUserId(), ""));
             voList.add(vo);
@@ -89,43 +94,36 @@ public class ReviewServiceImpl implements ReviewService {
     public ReviewStatsVO getReviewStats() {
         ReviewStatsVO stats = new ReviewStatsVO();
 
-        // 使用 SQL COUNT 替代全表加载
-        Long total = reviewMapper.selectCount(
-                new LambdaQueryWrapper<Review>().eq(Review::getDeleted, 0));
+        Long total = reviewMapper.selectCount(new LambdaQueryWrapper<Review>());
 
         if (total == 0) {
             stats.setAvgRating(BigDecimal.ZERO);
             stats.setTotalCount(0);
-            stats.setPositiveRate(BigDecimal.ZERO);
-            stats.setPendingReplyCount(0);
+            stats.setGoodRate("0%");
+            stats.setPendingCount(0);
             return stats;
         }
 
-        // 好评数（rating >= 4）
         Long positiveCount = reviewMapper.selectCount(
                 new LambdaQueryWrapper<Review>()
-                        .eq(Review::getDeleted, 0)
                         .ge(Review::getRating, 4));
 
-        // 待回复数（reply 为空）
-        Long pendingReplyCount = reviewMapper.selectCount(
+        Long pendingCount = reviewMapper.selectCount(
                 new LambdaQueryWrapper<Review>()
-                        .eq(Review::getDeleted, 0)
-                        .and(w -> w.isNull(Review::getReply).or().eq(Review::getReply, "")));
+                        .eq(Review::getStatus, 0));
 
-        // 平均评分
         Double avgRating = reviewMapper.selectAvgRating();
 
-        BigDecimal positiveRate = new BigDecimal(positiveCount)
+        BigDecimal goodRate = new BigDecimal(positiveCount)
                 .multiply(new BigDecimal(100))
                 .divide(new BigDecimal(total), 2, RoundingMode.HALF_UP);
 
         stats.setAvgRating(avgRating != null ? new BigDecimal(avgRating).setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO);
         stats.setTotalCount(total.intValue());
-        stats.setPositiveRate(positiveRate);
-        stats.setPendingReplyCount(pendingReplyCount.intValue());
+        stats.setGoodRate(goodRate.stripTrailingZeros().toPlainString() + "%");
+        stats.setPendingCount(pendingCount.intValue());
 
-        log.info("评价统计: total={}, avgRating={}, positiveRate={}", total, avgRating, positiveRate);
+        log.info("评价统计: total={}, avgRating={}, goodRate={}", total, avgRating, goodRate);
         return stats;
     }
 
@@ -133,7 +131,7 @@ public class ReviewServiceImpl implements ReviewService {
     public void replyReview(Long id, String reply) {
         LambdaUpdateWrapper<Review> updateWrapper = new LambdaUpdateWrapper<>();
         updateWrapper.eq(Review::getId, id)
-                .set(Review::getReply, reply)
+                .set(Review::getReplyContent, reply)
                 .set(Review::getReplyTime, LocalDateTime.now());
         reviewMapper.update(null, updateWrapper);
         log.info("回复评价: id={}", id);
@@ -143,5 +141,68 @@ public class ReviewServiceImpl implements ReviewService {
     public void deleteReview(Long id) {
         reviewMapper.deleteById(id);
         log.info("删除评价: id={}", id);
+    }
+
+    @Override
+    public Page<ReviewVO> getReviewListByGoodsId(Long goodsId, Integer pageNum, Integer pageSize) {
+        LambdaQueryWrapper<Review> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(Review::getGoodsId, goodsId)
+                .eq(Review::getStatus, 1)
+                .orderByDesc(Review::getCreateTime);
+
+        Page<Review> reviewPage = reviewMapper.selectPage(new Page<>(pageNum, pageSize), queryWrapper);
+
+        List<Long> userIds = reviewPage.getRecords().stream()
+                .map(r -> r.getUserId().longValue())
+                .distinct()
+                .collect(Collectors.toList());
+
+        Map<Long, String> userNameMap = new LinkedHashMap<>();
+        Map<Long, String> userAvatarMap = new LinkedHashMap<>();
+        if (!userIds.isEmpty()) {
+            List<User> users = userMapper.selectBatchIds(userIds);
+            for (User user : users) {
+                userNameMap.put(user.getId(), user.getNickname());
+                userAvatarMap.put(user.getId(), user.getAvatar());
+            }
+        }
+
+        List<ReviewVO> voList = new ArrayList<>();
+        for (Review review : reviewPage.getRecords()) {
+            ReviewVO vo = new ReviewVO();
+            vo.setId(review.getId());
+            vo.setUserId(review.getUserId());
+            vo.setOrderId(review.getOrderId());
+            vo.setGoodsId(review.getGoodsId());
+            vo.setRating(review.getRating());
+            vo.setContent(review.getContent());
+            vo.setImages(review.getImages());
+            vo.setReply(review.getReplyContent());
+            vo.setReplyTime(review.getReplyTime());
+            vo.setStatus(review.getStatus());
+            vo.setCreateTime(review.getCreateTime());
+            vo.setUserName(userNameMap.getOrDefault(review.getUserId(), ""));
+            vo.setUserAvatar(userAvatarMap.getOrDefault(review.getUserId(), ""));
+            voList.add(vo);
+        }
+
+        Page<ReviewVO> resultPage = new Page<>(pageNum, pageSize, reviewPage.getTotal());
+        resultPage.setRecords(voList);
+        return resultPage;
+    }
+
+    @Override
+    public Double getAvgRatingByGoodsId(Long goodsId) {
+        return reviewMapper.selectAvgRatingByGoodsId(goodsId);
+    }
+
+    @Override
+    public Integer getReviewCountByGoodsId(Long goodsId) {
+        return reviewMapper.selectCountByGoodsId(goodsId);
+    }
+
+    @Override
+    public Integer getPositiveCountByGoodsId(Long goodsId) {
+        return reviewMapper.selectCountPositiveByGoodsId(goodsId);
     }
 }

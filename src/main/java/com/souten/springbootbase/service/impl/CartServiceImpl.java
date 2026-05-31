@@ -37,7 +37,7 @@ public class CartServiceImpl implements CartService {
         }
         LambdaQueryWrapper<Cart> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Cart::getUserId, userId);
-        wrapper.orderByDesc(Cart::getCreateTime);
+        wrapper.orderByDesc(Cart::getAddTime);
         List<Cart> cartList = cartMapper.selectList(wrapper);
 
         List<CartVO> voList = new ArrayList<>();
@@ -50,9 +50,9 @@ public class CartServiceImpl implements CartService {
             // 关联查询商品信息
             Goods goods = goodsMapper.selectById(cart.getGoodsId());
             if (goods != null) {
-                vo.setGoodsName(goods.getGoodsName());
-                vo.setPrice(goods.getPrice());
-                vo.setImageUrl(goods.getImageUrl());
+                vo.setGoodsName(goods.getName());
+                vo.setPrice(goods.getOriginPrice());
+                vo.setImageUrl(goods.getImage());
                 vo.setSpec("标准");
             }
             voList.add(vo);
@@ -92,13 +92,17 @@ public class CartServiceImpl implements CartService {
             cart.setUserId(userId);
             cart.setGoodsId(goodsId);
             cart.setQuantity(quantity);
+            cart.setSnapshotPrice(goods.getOriginPrice());
+            cart.setSnapshotName(goods.getName());
+            cart.setSnapshotImage(goods.getImage());
+            cart.setChecked(1);
             cartMapper.insert(cart);
             log.info("新增购物车: userId={}, goodsId={}, quantity={}", userId, goodsId, quantity);
         }
     }
 
     @Override
-    public void updateQuantity(Long id, Integer quantity) {
+    public void updateQuantity(Long id, Long userId, Integer quantity) {
         if (id == null || quantity == null || quantity < 1) {
             throw new CustomException(ResultCodeEnum.PARAM_ERROR);
         }
@@ -106,18 +110,28 @@ public class CartServiceImpl implements CartService {
         if (cart == null) {
             throw new CustomException(ResultCodeEnum.DATA_NOT_EXIST);
         }
+        if (!cart.getUserId().equals(userId)) {
+            throw new CustomException(ResultCodeEnum.NO_PERMISSION);
+        }
         cart.setQuantity(quantity);
         cartMapper.updateById(cart);
-        log.info("更新购物车数量: id={}, quantity={}", id, quantity);
+        log.info("更新购物车数量: id={}, userId={}, quantity={}", id, userId, quantity);
     }
 
     @Override
-    public void deleteCartItem(Long id) {
+    public void deleteCartItem(Long id, Long userId) {
         if (id == null) {
             throw new CustomException(ResultCodeEnum.PARAM_ERROR);
         }
+        Cart cart = cartMapper.selectById(id);
+        if (cart == null) {
+            throw new CustomException(ResultCodeEnum.DATA_NOT_EXIST);
+        }
+        if (!cart.getUserId().equals(userId)) {
+            throw new CustomException(ResultCodeEnum.NO_PERMISSION);
+        }
         cartMapper.deleteById(id);
-        log.info("删除购物车: id={}", id);
+        log.info("删除购物车: id={}, userId={}", id, userId);
     }
 
     @Override

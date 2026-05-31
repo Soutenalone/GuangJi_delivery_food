@@ -29,4 +29,6 @@ public class GoodsEditVO {
     private String imageUrl;
 
     private Integer sortOrder;
+
+    private Integer version;
 }

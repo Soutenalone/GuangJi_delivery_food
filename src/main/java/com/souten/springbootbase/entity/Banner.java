@@ -5,18 +5,21 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("biz_banner")
+@TableName("banner")
 public class Banner {
 
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     private String title;
 
+    @TableField("image")
     private String imageUrl;
 
+    @TableField("target_url")
     private String linkUrl;
 
+    @TableField("sort")
     private Integer sortOrder;
 
     private Integer status;
@@ -26,10 +29,4 @@ public class Banner {
 
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
-
-    @Version
-    private Integer version;
-
-    @TableLogic
-    private Integer deleted;
 }

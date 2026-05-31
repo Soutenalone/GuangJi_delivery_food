@@ -16,4 +16,10 @@ public class UserRegisterVO {
 
     @NotBlank(message = "昵称不能为空")
     private String nickname;
+
+    @NotBlank(message = "邮箱不能为空")
+    private String email;
+
+    @NotBlank(message = "邮箱验证码不能为空")
+    private String emailCode;
 }

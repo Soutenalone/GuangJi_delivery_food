@@ -13,4 +13,12 @@ public interface ReviewService {
     void replyReview(Long id, String reply);
 
     void deleteReview(Long id);
+
+    Page<ReviewVO> getReviewListByGoodsId(Long goodsId, Integer pageNum, Integer pageSize);
+
+    Double getAvgRatingByGoodsId(Long goodsId);
+
+    Integer getReviewCountByGoodsId(Long goodsId);
+
+    Integer getPositiveCountByGoodsId(Long goodsId);
 }

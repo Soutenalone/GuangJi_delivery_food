@@ -18,7 +18,7 @@ import jakarta.validation.Valid;
  * 用户端订单接口
  */
 @RestController
-@RequestMapping("/api/user/orders")
+@RequestMapping({"/api/user/orders", "/api/user/order"})
 public class UserOrderController {
 
     private static final Logger log = LoggerFactory.getLogger(UserOrderController.class);
@@ -30,10 +30,11 @@ public class UserOrderController {
      * 创建订单
      */
     @PostMapping("/create")
-    public Result create(@RequestAttribute("userId") Integer userId,
+    public Result create(@RequestAttribute("userId") Long userId,
                          @Valid @RequestBody UserOrderCreateVO vo) {
-        Long orderId = ordersService.createOrder(userId.longValue(), vo);
-        log.info("用户创建订单: userId={}, orderId={}", userId, orderId);
+        log.info("创建订单参数: userId={}, addressId={}, remark={}, cartIds={}", userId, vo.getAddressId(), vo.getRemark(), vo.getCartIds());
+        Long orderId = ordersService.createOrder(userId, vo);
+        log.info("用户创建订单成功: userId={}, orderId={}", userId, orderId);
         return Result.success(orderId);
     }
 
@@ -41,12 +42,12 @@ public class UserOrderController {
      * 获取订单列表
      */
     @GetMapping("/list")
-    public Result list(@RequestAttribute("userId") Integer userId,
+    public Result list(@RequestAttribute("userId") Long userId,
                        @RequestParam(defaultValue = "1") Integer pageNum,
                        @RequestParam(defaultValue = "10") Integer pageSize,
                        @RequestParam(required = false) Integer status) {
         String statusStr = status != null ? String.valueOf(status) : null;
-        Page<OrderVO> page = ordersService.getUserOrderList(userId.longValue(), pageNum, pageSize, statusStr);
+        Page<OrderVO> page = ordersService.getUserOrderList(userId, pageNum, pageSize, statusStr);
         PageVO pageVO = new PageVO();
         pageVO.setList(page.getRecords());
         pageVO.setTotal(page.getTotal());
@@ -57,28 +58,54 @@ public class UserOrderController {
      * 获取订单详情
      */
     @GetMapping("/{id}")
-    public Result detail(@PathVariable Long id) {
-        OrderDetailVO vo = ordersService.getOrderDetail(id);
+    public Result detail(@RequestAttribute("userId") Long userId, @PathVariable Long id) {
+        OrderDetailVO vo = ordersService.getOrderDetail(id, userId);
         return Result.success(vo);
+    }
+
+    /**
+     * 支付订单（重新支付已有订单）
+     */
+    @PostMapping("/{id}/pay")
+    public Result pay(@RequestAttribute("userId") Long userId, @PathVariable Long id) {
+        ordersService.payOrder(userId, id);
+        log.info("用户支付订单成功: userId={}, orderId={}", userId, id);
+        return Result.success();
     }
 
     /**
      * 取消订单
      */
     @PutMapping("/{id}/cancel")
-    public Result cancel(@PathVariable Long id) {
-        ordersService.cancelOrder(id);
-        log.info("用户取消订单: id={}", id);
+    public Result cancel(@RequestAttribute("userId") Long userId, @PathVariable Long id) {
+        ordersService.cancelOrder(id, userId);
+        log.info("用户取消订单: userId={}, id={}", userId, id);
         return Result.success();
+    }
+
+    /**
+     * 取消订单（POST 兼容）
+     */
+    @PostMapping("/{id}/cancel")
+    public Result cancelPost(@RequestAttribute("userId") Long userId, @PathVariable Long id) {
+        return cancel(userId, id);
     }
 
     /**
      * 确认收货
      */
     @PutMapping("/{id}/confirm")
-    public Result confirm(@PathVariable Long id) {
-        ordersService.confirmOrder(id);
-        log.info("用户确认收货: id={}", id);
+    public Result confirm(@RequestAttribute("userId") Long userId, @PathVariable Long id) {
+        ordersService.confirmOrder(id, userId);
+        log.info("用户确认收货: userId={}, id={}", userId, id);
         return Result.success();
+    }
+
+    /**
+     * 确认收货（POST 兼容）
+     */
+    @PostMapping("/{id}/confirm")
+    public Result confirmPost(@RequestAttribute("userId") Long userId, @PathVariable Long id) {
+        return confirm(userId, id);
     }
 }
