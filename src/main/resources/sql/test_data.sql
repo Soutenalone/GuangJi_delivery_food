@@ -1,13 +1,10 @@
 -- =====================================================
--- 广记叉烧外卖 - 测试数据插入脚本
+-- 广记叉烧外卖 - 开源初始化测试数据
 -- 数据库: shopping_platform
--- 版本: 1.0.0
--- 日期: 2026-05-07
--- =====================================================
--- 注意：此文件仅包含INSERT语句，依赖create_table.sql已执行
--- 插入顺序：按外键依赖关系，从父表到子表
--- 密码统一使用 BCrypt 加密，原始密码均为: 123
--- BCrypt hash: $2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVKIUi
+-- 版本: 2.0.0 (开源版)
+-- 日期: 2026-06-05
+-- 用途: 供二次开发人员搭建项目使用
+-- 注意: 已清空所有真实用户数据，仅保留测试账户和菜品数据
 -- =====================================================
 
 SET NAMES utf8mb4;
@@ -155,29 +152,24 @@ INSERT INTO `role_permission` (`role_id`, `module`, `action`, `permission_key`) 
 (5, 'ai', 'list', 'ai:list');
 
 -- =====================================================
--- 3. 管理员表 (密码: 123)
+-- 3. 管理员表 (测试账户，密码: 123)
 -- =====================================================
 INSERT INTO `admin` (`id`, `username`, `password`, `nickname`, `phone`, `email`, `role_id`, `status`) VALUES
-(1, 'admin', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVKIUi', '超级管理员', '13800138000', 'admin@example.com', 1, 1),
-(2, 'guest', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVKIUi', '访客管理员', '13800138001', 'guest@example.com', 5, 1);
+(1, 'admin', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVKIUi', '超级管理员', '13800000000', 'admin@example.com', 1, 1),
+(2, 'guest', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVKIUi', '访客管理员', '13800000001', 'guest@example.com', 5, 1);
 
 -- =====================================================
--- 4. 用户表 (密码: 123)
+-- 4. 用户表 (已清空，仅保留表结构)
 -- =====================================================
-INSERT INTO `user` (`id`, `username`, `password`, `nickname`, `phone`, `vip_level`, `points`, `balance`, `login_type`, `status`, `deleted`) VALUES
-(1, 'user001', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVKIUi', '张三', '13900139000', 0, 0, 0.00, 0, 0, 0),
-(2, 'user002', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVKIUi', '李四', '13900139001', 0, 0, 0.00, 0, 0, 0);
+-- 注意: 真实用户数据已清空，保护用户隐私
+-- 如需测试用户功能，请自行注册测试账户
 
 -- =====================================================
--- 5. 地址表
+-- 5. 地址表 (已清空)
 -- =====================================================
-INSERT INTO `address` (`id`, `user_id`, `name`, `phone`, `province`, `city`, `district`, `detail`, `is_default`) VALUES
-(1, 1, '张三', '13900139000', '广东省', '广州市', '天河区', '天河路123号万科大厦A座1201', 1),
-(2, 1, '张三(公司)', '13900139000', '广东省', '广州市', '越秀区', '北京路456号', 0),
-(3, 2, '李四', '13900139001', '广东省', '广州市', '越秀区', '北京路456号', 1);
 
 -- =====================================================
--- 6. 商品分类表
+-- 6. 商品分类表 (完整保留)
 -- =====================================================
 INSERT INTO `category` (`id`, `name`, `parent_id`, `path`, `icon`, `sort`, `status`, `version`, `deleted`) VALUES
 (1, '叉烧类', 0, '/chashao', '🍖', 1, 1, 1, 0),
@@ -187,7 +179,7 @@ INSERT INTO `category` (`id`, `name`, `parent_id`, `path`, `icon`, `sort`, `stat
 (5, '饮品', 0, '/drink', '🧋', 5, 1, 1, 0);
 
 -- =====================================================
--- 7. 商品表
+-- 7. 商品表 (完整保留，图片链接保持不变)
 -- =====================================================
 INSERT INTO `goods` (`id`, `name`, `image`, `category_id`, `origin_price`, `promotion_price`, `has_promotion`, `stock`, `sales_count`, `min_purchase`, `max_purchase`, `detail`, `sort_order`, `status`, `version`, `deleted`) VALUES
 (1, '蜜汁叉烧饭', '/images/placeholder-300x300.svg', 1, 38.00, 29.90, 1, 500, 1200, 1, 10, '精选五花肉，秘制蜜汁腌制，炭火慢烤，外焦里嫩，甜而不腻。', 0, 1, 1, 0),
@@ -200,7 +192,7 @@ INSERT INTO `goods` (`id`, `name`, `image`, `category_id`, `origin_price`, `prom
 (8, '烧味双拼饭', '/images/placeholder-300x300.svg', 2, 42.00, NULL, 0, 350, 700, 1, 5, '叉烧+烧鸭双拼，一次满足两种口味。', 0, 1, 1, 0);
 
 -- =====================================================
--- 8. 轮播图表
+-- 8. 轮播图表 (完整保留)
 -- =====================================================
 INSERT INTO `banner` (`id`, `title`, `image`, `target_url`, `sort`, `status`) VALUES
 (1, '新用户首单立减5元', '/images/placeholder-800x300.svg', '/activity/newuser', 1, 1),
@@ -208,7 +200,7 @@ INSERT INTO `banner` (`id`, `title`, `image`, `target_url`, `sort`, `status`) VA
 (3, '蜜汁叉烧饭限时特价', '/images/placeholder-800x300.svg', '/goods/1', 3, 1);
 
 -- =====================================================
--- 9. AI FAQ 知识库
+-- 9. AI FAQ 知识库 (完整保留)
 -- =====================================================
 INSERT INTO `ai_faq` (`id`, `question`, `answer`, `category`, `sort_order`, `status`, `version`, `is_deleted`) VALUES
 (1, '配送范围是什么？', '配送范围以本店为中心，覆盖周边3-5公里区域。配送时间一般为下单后30-45分钟，具体以实际距离和天气情况为准。满30元免配送费，不足30元收取3元配送费。', '配送', 1, 1, 1, 0),
@@ -219,71 +211,43 @@ INSERT INTO `ai_faq` (`id`, `question`, `answer`, `category`, `sort_order`, `sta
 (6, '门店地址在哪里？', '本店位于广州市天河区体育西路，靠近地铁站B出口。到店自取可享受9折优惠，欢迎自提。如需查看门店具体位置，可在地图App搜索"广记叉烧"。', '门店', 6, 1, 1, 0);
 
 -- =====================================================
--- 10. 订单表
+-- 10. 订单表 (已清空)
 -- =====================================================
-INSERT INTO `order` (`id`, `order_no`, `user_id`, `total_amount`, `status`, `pay_status`, `receive_name`, `receive_phone`, `receive_province`, `receive_city`, `receive_district`, `receive_detail`, `remark`) VALUES
-(1, 'ORD202605050001', 1, 67.90, 10, 0, '张三', '13900139000', '广东省', '广州市', '天河区', '天河路123号', '请尽快配送'),
-(2, 'ORD202605050002', 2, 38.00, 40, 0, '李四', '13900139001', '广东省', '广州市', '越秀区', '北京路456号', '');
 
 -- =====================================================
--- 11. 订单商品表
+-- 11. 订单商品表 (已清空)
 -- =====================================================
-INSERT INTO `order_item` (`id`, `order_id`, `goods_id`, `goods_name`, `goods_image`, `price`, `quantity`, `subtotal`) VALUES
-(1, 1, 1, '蜜汁叉烧饭', '/images/placeholder-300x300.svg', 29.90, 1, 29.90),
-(2, 1, 6, '冻柠檬茶', '/images/placeholder-300x300.svg', 15.00, 1, 15.00),
-(3, 1, 5, '叉烧包', '/images/placeholder-300x300.svg', 12.00, 2, 24.00),
-(4, 2, 2, '脆皮烧鸭饭', '/images/placeholder-300x300.svg', 36.00, 1, 36.00);
 
 -- =====================================================
--- 12. 购物车表
+-- 12. 购物车表 (已清空)
 -- =====================================================
-INSERT INTO `cart` (`id`, `user_id`, `goods_id`, `quantity`, `checked`, `snapshot_price`, `snapshot_name`, `snapshot_image`) VALUES
-(1, 1, 1, 2, 1, 29.90, '蜜汁叉烧饭', '/images/placeholder-300x300.svg'),
-(2, 1, 6, 1, 1, 15.00, '冻柠檬茶', '/images/placeholder-300x300.svg'),
-(3, 2, 3, 1, 1, 32.00, '白切鸡饭', '/images/placeholder-300x300.svg');
 
 -- =====================================================
--- 13. 收藏表
+-- 13. 收藏表 (已清空)
 -- =====================================================
-INSERT INTO `collect` (`id`, `user_id`, `goods_id`) VALUES
-(1, 1, 1),
-(2, 1, 4),
-(3, 2, 2);
 
 -- =====================================================
--- 14. 评价表
+-- 14. 评价表 (已清空)
 -- =====================================================
-INSERT INTO `review` (`id`, `user_id`, `order_id`, `goods_id`, `goods_name`, `goods_image`, `rating`, `content`, `reply_content`, `reply_time`, `status`) VALUES
-(1, 1, 1, 1, '蜜汁叉烧饭', '/images/placeholder-300x300.svg', 5, '叉烧非常好吃，肉质鲜嫩，蜜汁很香！', '感谢您的好评，欢迎再次光临！', NOW(), 1),
-(2, 2, 2, 2, '脆皮烧鸭饭', '/images/placeholder-300x300.svg', 4, '烧鸭皮很脆，就是有点油。', NULL, NULL, 1);
 
 -- =====================================================
--- 15. AI聊天会话表
+-- 15. AI聊天会话表 (已清空)
 -- =====================================================
-INSERT INTO `ai_chat_session` (`id`, `session_id`, `user_id`, `title`, `status`, `version`, `is_deleted`) VALUES
-(1, '5acbe5da59a243a39b44a5751ae0fe6b', 0, 'hello', 1, 1, 0);
 
 -- =====================================================
--- 16. AI聊天消息表
+-- 16. AI聊天消息表 (已清空)
 -- =====================================================
-INSERT INTO `ai_chat_message` (`id`, `session_id`, `role`, `content`, `version`, `is_deleted`) VALUES
-(1, '5acbe5da59a243a39b44a5751ae0fe6b', 'user', 'hello', 1, 0),
-(2, '5acbe5da59a243a39b44a5751ae0fe6b', 'assistant', 'Hello! How can I help you today? 😊', 1, 0);
 
 -- =====================================================
--- 26. 优惠券测试数据
+-- 26. 优惠券测试数据 (已清空)
 -- =====================================================
-INSERT INTO `coupon` (`id`, `name`, `type`, `discount_value`, `min_amount`, `total_count`, `used_count`, `status`, `start_time`, `end_time`, `version`, `is_deleted`) VALUES
-(1, 'NewUser100-20', 1, 20.00, 100.00, 1000, 0, 1, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 30 DAY, 1, 0),
-(2, '200-50Coupon', 1, 50.00, 200.00, 500, 0, 1, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 30 DAY, 1, 0),
-(3, '10pctOff', 2, 0.90, 0.00, 2000, 0, 1, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 15 DAY, 1, 0),
-(4, '50-10Coupon', 1, 10.00, 50.00, 0, 0, 1, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 60 DAY, 1, 0);
 
 -- =====================================================
 -- 数据插入完成
--- 版本: 1.1.0
--- 日期: 2026-05-08
+-- 版本: 2.0.0 (开源版)
+-- 日期: 2026-06-05
 -- 修改记录:
 --   1.0.0 (2026-05-07) - 初始版本
 --   1.1.0 (2026-05-08) - 新增优惠券测试数据
+--   2.0.0 (2026-06-05) - 开源版，清空所有真实用户数据
 -- =====================================================

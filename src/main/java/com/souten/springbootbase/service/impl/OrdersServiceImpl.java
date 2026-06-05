@@ -331,13 +331,10 @@ public class OrdersServiceImpl implements OrdersService {
                 throw new CustomException(ResultCodeEnum.USER_NOT_EXIST_ERROR);
             }
             BigDecimal balance = user.getBalance() != null ? user.getBalance() : BigDecimal.ZERO;
-            // 开发阶段：注释余额校验，允许扣为负数
-            /*
             if (balance.compareTo(totalAmount) < 0) {
                 log.info("创建订单失败: 余额不足 userId={}, balance={}, totalAmount={}", userId, balance, totalAmount);
                 throw new CustomException(ResultCodeEnum.WALLET_BALANCE_INSUFFICIENT);
             }
-            */
             // 扣减余额
             LambdaUpdateWrapper<User> userUpdate = new LambdaUpdateWrapper<>();
             userUpdate.eq(User::getId, userId);
@@ -412,13 +409,10 @@ public class OrdersServiceImpl implements OrdersService {
             throw new CustomException(ResultCodeEnum.USER_NOT_EXIST_ERROR);
         }
         BigDecimal balance = user.getBalance() != null ? user.getBalance() : BigDecimal.ZERO;
-        // 开发阶段：注释余额校验，允许扣为负数
-        /*
         if (balance.compareTo(order.getTotalAmount()) < 0) {
             log.info("支付订单失败: 余额不足 userId={}, balance={}, totalAmount={}", userId, balance, order.getTotalAmount());
             throw new CustomException(ResultCodeEnum.WALLET_BALANCE_INSUFFICIENT);
         }
-        */
         // 扣减余额
         LambdaUpdateWrapper<User> userUpdate = new LambdaUpdateWrapper<>();
         userUpdate.eq(User::getId, userId);

@@ -22,14 +22,16 @@ spring:
       file-size-threshold: 0
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: jdbc:postgresql://139.129.50.59:5432/shopping_platform?currentSchema=public&useUnicode=true&characterEncoding=utf-8
-    username: postgres
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}?currentSchema=public&useUnicode=true&characterEncoding=utf-8
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
   data:
     redis:
-      host: picked-lamprey-76474.upstash.io
-      port: 6379
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
       database: 0
       timeout: 5000ms
+      password: ${REDIS_PASSWORD}
       ssl:
         enabled: true
       lettuce:
@@ -40,17 +42,21 @@ spring:
           max-wait: -1ms
   ai:
     openai:
-      base-url: https://api.siliconflow.cn
+      base-url: ${AI_OPENAI_BASE_URL}
+      api-key: ${AI_OPENAI_API_KEY}
       connect-timeout: 60s
       read-timeout: 300s
       chat:
-        options:
-          model: THUDM/GLM-4-9B-0414
+        enabled: false
       embedding:
-        api-key: ${SPRING_AI_EMBEDDING_API_KEY:}
-        base-url: https://api.siliconflow.cn
         options:
-          model: BAAI/bge-m3
+          model: ${AI_EMBEDDING_MODEL:BAAI/bge-m3}
+    anthropic:
+      api-key: ${AI_ANTHROPIC_API_KEY}
+      base-url: ${AI_ANTHROPIC_BASE_URL}
+      chat:
+        options:
+          model: ${AI_ANTHROPIC_MODEL:LongCat-2.0-Preview}
     retry:
       max-attempts: 3
       on-status-codes: 429,500,502,503
@@ -80,17 +86,17 @@ mybatis-plus:
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
 jwt:
-  secret-key: ${JWT_SECRET_KEY:}
+  secret-key: ${JWT_SECRET_KEY}
   expiration-hours: 24
 
 app:
   cors:
-    allowed-origins: http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
 
 cloudflare:
   r2:
-    upload-proxy: https://upload.5525594.xyz
-    custom-domain: https://img.5525594.xyz
+    upload-proxy: ${CF_R2_UPLOAD_PROXY}
+    custom-domain: ${CF_R2_CUSTOM_DOMAIN}
     dish-folder: images
     avatar-folder: user
 

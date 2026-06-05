@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.souten.springbootbase.entity.*;
 import com.souten.springbootbase.mapper.*;
 import com.souten.springbootbase.service.AiChatService;
+import com.souten.springbootbase.service.AiChatTools;
 import com.souten.springbootbase.service.NativeVectorSearchService;
 import com.souten.springbootbase.service.GoodsPriceMemoryService;
 import com.souten.springbootbase.vo.request.AiFaqAddVO;
@@ -18,8 +19,18 @@ import com.souten.springbootbase.common.enums.ResultCodeEnum;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.model.tool.DefaultToolCallingChatOptions;
+import org.springframework.ai.model.tool.ToolCallingChatOptions;
+import org.springframework.ai.model.tool.ToolCallingManager;
+import org.springframework.ai.model.tool.ToolExecutionResult;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -31,7 +42,6 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 @Service
@@ -41,6 +51,9 @@ public class AiChatServiceImpl implements AiChatService {
 
     /** 上下文记忆：最近 N 条对话历史（user + assistant 各算一条） */
     private static final int HISTORY_MESSAGE_LIMIT = 10;
+
+    /** 工具调用最大轮次，防止无限循环 */
+    private static final int MAX_TOOL_ROUND = 3;
 
     @Resource
     private AiFaqMapper aiFaqMapper;
@@ -58,6 +71,7 @@ public class AiChatServiceImpl implements AiChatService {
     private CategoryMapper categoryMapper;
 
     @Resource
+    @Qualifier("anthropicChatModel")
     private ChatModel chatModel;
 
     @Resource
@@ -66,253 +80,481 @@ public class AiChatServiceImpl implements AiChatService {
     @Resource
     private GoodsPriceMemoryService goodsPriceMemoryService;
 
+    @Resource
+    private AiChatTools aiChatTools;
+
+    @Resource
+    private ToolCallingManager toolCallingManager;
+
+    // ======================== streamChat（SseEmitter 路径） ========================
+
     @Override
     public void streamChat(Long userId, String sessionId, String message, com.souten.springbootbase.common.SseEmitterUTF8 emitter) {
-        log.info("========== [ServiceImpl-streamChat] 入口 ==========");
-        log.info("[ServiceImpl-入口] userId={} sessionId={} message='{}'", userId, sessionId, message);
-        log.info("[ServiceImpl-入口] message长度={}字节(UTF-8) message字符数={}",
-                message.getBytes(StandardCharsets.UTF_8).length, message.length());
+        log.info("========== [streamChat] 入口 userId={} sessionId={} message='{}' ==========", userId, sessionId, message);
 
         try {
-            // ===== [L1] 会话处理 =====
-            log.info("[ServiceImpl-L1] 开始会话处理...");
+            // [L1] 会话处理
             boolean isNewSession = false;
             if (sessionId == null || sessionId.isEmpty()) {
                 sessionId = UUID.randomUUID().toString().replace("-", "");
                 isNewSession = true;
-                log.info("[ServiceImpl-L1] 创建新会话: sessionId={}", sessionId);
+                log.info("[L1] 创建新会话: sessionId={}", sessionId);
                 AiChatSession session = new AiChatSession();
                 session.setSessionId(sessionId);
                 session.setUserId(userId);
                 String title = message.length() > 20 ? message.substring(0, 20) + "..." : message;
                 session.setTitle(title);
-                log.info("[ServiceImpl-L1] 新会话标题: '{}'", title);
                 aiChatSessionMapper.insert(session);
-                log.info("[ServiceImpl-L1] 新会话已存入DB: id={}", session.getId());
             } else {
-                log.info("[ServiceImpl-L1] 使用已有会话: sessionId={}", sessionId);
                 LambdaQueryWrapper<AiChatSession> queryWrapper = new LambdaQueryWrapper<>();
                 queryWrapper.eq(AiChatSession::getSessionId, sessionId);
                 AiChatSession session = aiChatSessionMapper.selectOne(queryWrapper);
                 if (session != null) {
-                    log.info("[ServiceImpl-L1] 找到已有会话: id={} title='{}'", session.getId(), session.getTitle());
                     LambdaUpdateWrapper<AiChatSession> updateWrapper = new LambdaUpdateWrapper<>();
                     updateWrapper.eq(AiChatSession::getId, session.getId())
                             .set(AiChatSession::getUpdateTime, java.time.LocalDateTime.now());
                     aiChatSessionMapper.update(null, updateWrapper);
-                    log.info("[ServiceImpl-L1] 已更新会话updateTime");
-                } else {
-                    log.warn("[ServiceImpl-L1] sessionId={} 在数据库中不存在！", sessionId);
                 }
             }
 
-            // ===== [L1.5] 发送 sessionId 给前端 =====
+            // [L1.5] 发送 sessionId
             if (isNewSession) {
-                try {
-                    log.info("[ServiceImpl-SSE] 发送 sessionId 事件: data='{}'", sessionId);
-                    emitter.send(SseEmitter.event().name("sessionId").data(sessionId));
-                    log.info("[ServiceImpl-SSE] sessionId 事件发送成功");
-                } catch (Exception e) {
-                    log.error("[ServiceImpl-SSE] sessionId 事件发送失败: {}", e.getMessage(), e);
-                }
+                try { emitter.send(SseEmitter.event().name("sessionId").data(sessionId)); } catch (Exception e) { log.error("[L1.5] sessionId发送失败", e); }
             }
 
-            // ===== [L2] 保存用户消息 =====
-            log.info("[ServiceImpl-L2] 保存用户消息: role=user content长度={}", message.length());
+            // [L2] 保存用户消息
             saveMessage(sessionId, "user", message);
-            log.info("[ServiceImpl-L2] 用户消息已保存");
 
             final String finalSessionId = sessionId;
             final StringBuilder fullResponse = new StringBuilder();
 
-            // ===== [L3] 向量检索 =====
-            log.info("[ServiceImpl-L3] 开始向量检索...");
-            long vectorStart = System.currentTimeMillis();
+            // [L3] 向量检索
             List<String> context = nativeVectorSearchService.searchSimilar(message);
-            long vectorEnd = System.currentTimeMillis();
-            log.info("[ServiceImpl-L3] 向量检索完成，耗时={}ms，返回{}条结果", vectorEnd - vectorStart, context.size());
-            if (context.isEmpty()) {
-                log.warn("[ServiceImpl-L3] 向量检索未返回任何参考知识！用户问题: \"{}\"", message);
-            }
+            log.info("[L3] 向量检索完成，返回{}条结果", context.size());
 
-            // ===== [L3.5] 判断是否命中高置信度 FAQ =====
+            // [L3.5] FAQ 高置信度直答
             String faqDirectAnswer = nativeVectorSearchService.getDirectFaqAnswer(message);
             if (faqDirectAnswer != null && !faqDirectAnswer.isEmpty()) {
-                log.info("[ServiceImpl-L3.5-FAQ直答] 命中高置信度FAQ，直接流式输出答案!");
-                log.info("[ServiceImpl-L3.5-FAQ直答] 答案内容: {}", faqDirectAnswer);
-
-                // 清洗脏数据
+                log.info("[L3.5] 命中高置信度FAQ，直接输出");
                 faqDirectAnswer = cleanModelOutput(faqDirectAnswer);
-                log.info("[ServiceImpl-L3.5-FAQ直答] 清洗后内容: {}", faqDirectAnswer);
+                streamChunks(emitter, faqDirectAnswer);
+                emitterSend(emitter, "done", "[DONE]");
+                saveMessage(finalSessionId, "assistant", faqDirectAnswer);
+                safeComplete(emitter);
+                return;
+            }
 
-                // 按整句/标点分块发送，模拟流式效果同时避免逐字符过慢
-                java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("[^。！？，；]+[。！？，；]?");
-                java.util.regex.Matcher matcher = pattern.matcher(faqDirectAnswer);
-                while (matcher.find()) {
+            // [L4] 构建 Prompt
+            String systemPrompt = buildSystemPrompt();
+            String userMessage = buildUserMessage(context, message);
+            log.info("[L4] Prompt构建完成 systemLen={} userLen={}", systemPrompt.length(), userMessage.length());
+
+            // [L5] 内部工具调用循环
+            String finalAnswer = executeToolCallLoop(systemPrompt, userMessage);
+
+            // [L6] 流式输出最终回答
+            finalAnswer = cleanModelOutput(finalAnswer);
+            fullResponse.append(finalAnswer);
+            streamChunks(emitter, finalAnswer);
+            emitterSend(emitter, "done", "[DONE]");
+            saveMessage(finalSessionId, "assistant", fullResponse.toString());
+            safeComplete(emitter);
+
+        } catch (Exception e) {
+            log.error("[streamChat] 异常: {}", e.getMessage(), e);
+            try {
+                emitter.send(SseEmitter.event().data("抱歉，AI 服务暂时不可用，请稍后再试。"));
+                emitter.complete();
+            } catch (Exception ignored) {}
+        }
+    }
+
+    // ======================== streamChatWithOutputStream（OutputStream 路径） ========================
+
+    @Override
+    public void streamChatWithOutputStream(Long userId, String sessionId, String message, OutputStream outputStream) {
+        log.info("========== [streamChatWithOutputStream] 入口 userId={} sessionId={} message='{}' ==========", userId, sessionId, message);
+
+        try {
+            // [L1] 会话处理
+            boolean isNewSession = false;
+            if (sessionId == null || sessionId.isEmpty()) {
+                sessionId = UUID.randomUUID().toString().replace("-", "");
+                isNewSession = true;
+                log.info("[L1] 创建新会话: sessionId={}", sessionId);
+                AiChatSession session = new AiChatSession();
+                session.setSessionId(sessionId);
+                session.setUserId(userId);
+                String title = message.length() > 20 ? message.substring(0, 20) + "..." : message;
+                session.setTitle(title);
+                aiChatSessionMapper.insert(session);
+            } else {
+                LambdaQueryWrapper<AiChatSession> queryWrapper = new LambdaQueryWrapper<>();
+                queryWrapper.eq(AiChatSession::getSessionId, sessionId);
+                AiChatSession session = aiChatSessionMapper.selectOne(queryWrapper);
+                if (session != null) {
+                    LambdaUpdateWrapper<AiChatSession> updateWrapper = new LambdaUpdateWrapper<>();
+                    updateWrapper.eq(AiChatSession::getSessionId, sessionId)
+                            .set(AiChatSession::getUpdateTime, java.time.LocalDateTime.now());
+                    aiChatSessionMapper.update(null, updateWrapper);
+                }
+            }
+
+            final String finalSessionId = sessionId;
+
+            if (isNewSession) {
+                writeSse(outputStream, "sessionId", sessionId);
+            }
+
+            saveMessage(finalSessionId, "user", message);
+
+            // [L3] 向量检索
+            List<String> context = nativeVectorSearchService.searchSimilar(message);
+            log.info("[L3] 向量检索完成，返回{}条结果", context.size());
+
+            // [L3.5] 对话历史
+            String historyText = buildHistoryText(finalSessionId);
+            log.info("[L3.5] 对话历史: {}字符", historyText.length());
+
+            // [L4] 构建 Prompt
+            String systemPrompt = buildSystemPrompt();
+            String userMessage = buildUserMessageWithHistory(historyText, context, message);
+            log.info("[L4] Prompt构建完成 systemLen={} userLen={}", systemPrompt.length(), userMessage.length());
+
+            // [L4.5] 发送思考状态心跳，阻止前端 SSE 30s 超时
+            writeSse(outputStream, "thinking", "小广正在思考中...");
+            try { outputStream.flush(); } catch (Exception ignored) {}
+
+            // [L5] 内部工具调用循环（带进度回调）
+            String finalAnswer = executeToolCallLoopWithProgress(systemPrompt, userMessage, outputStream);
+
+            // [L6] 输出最终回答
+            finalAnswer = cleanModelOutput(finalAnswer);
+            if (finalAnswer.isEmpty()) {
+                writeSse(outputStream, "message", "抱歉，AI 服务暂时不可用，请稍后再试。");
+            } else {
+                // 按整句分块写入，句间加小延迟模拟流式打字效果
+                java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("[^。！？，；\n]+[。！？，；\n]?");
+                java.util.regex.Matcher matcher = pattern.matcher(finalAnswer);
+                boolean connected = true;
+                while (matcher.find() && connected) {
                     String chunk = matcher.group();
                     if (!chunk.isEmpty()) {
-                        try {
-                            emitter.send(SseEmitter.event().name("message").data(chunk));
-                        } catch (Exception e) {
-                            log.error("[ServiceImpl-L3.5-FAQ直答] SSE发送失败: {}", e.getMessage(), e);
-                            return;
+                        connected = writeSse(outputStream, "message", chunk);
+                        if (connected) {
+                            try { Thread.sleep(40); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); break; }
                         }
                     }
                 }
-
-                try {
-                    log.info("[ServiceImpl-L3.5-FAQ直答] 发送 done 事件");
-                    emitter.send(SseEmitter.event().name("done").data("[DONE]"));
-                } catch (Exception e) {
-                    log.error("[ServiceImpl-L3.5-FAQ直答] done 事件发送失败: {}", e.getMessage(), e);
+                if (connected) {
+                    writeSse(outputStream, "done", "[DONE]");
+                    saveMessage(finalSessionId, "assistant", finalAnswer);
                 }
-                log.info("[ServiceImpl-L3.5-FAQ直答] 保存FAQ响应到DB: 长度={}", faqDirectAnswer.length());
-                saveMessage(finalSessionId, "assistant", faqDirectAnswer);
-                log.info("[ServiceImpl-L3.5-FAQ直答] FAQ响应已保存");
-                try {
-                    log.info("[ServiceImpl-L3.5-FAQ直答] 即将调用 emitter.complete()");
-                    emitter.complete();
-                    log.info("[ServiceImpl-L3.5-FAQ直答] emitter.complete() 调用成功");
-                } catch (Exception e) {
-                    log.error("[ServiceImpl-L3.5-FAQ直答] emitter.complete() 失败: {}", e.getMessage(), e);
-                }
-                return;
-            } else {
-                log.info("[ServiceImpl-L3.5] 未命中高置信度FAQ，将走LLM推理路径");
             }
-
-            // ===== [L4] 构建双提示词 Prompt =====
-            log.info("[ServiceImpl-L4] 开始构建双提示词 Prompt...");
-            String systemPrompt = "你是订餐智能助手「小广」，友好、专业、接地气。\n\n回答规则：\n"
-                    + "1. 必须严格根据下方【静态知识】中的内容回答，不要编造不存在的内容\n"
-                    + "2. 涉及价格、优惠、菜品比较等，必须以【实时菜单数据】中的价格为准\n"
-                    + "3. 如果【静态知识】中确实没有相关信息，才告知用户建议联系客服\n"
-                    + "4. 回答简洁明了，不要遗漏用户问到的每一个问题";
-            StringBuilder userMsg = new StringBuilder();
-            // 第一段：向量检索结果（静态语义）
-            userMsg.append("【静态知识】\n");
-            if (!context.isEmpty()) {
-                for (int i = 0; i < context.size(); i++) {
-                    userMsg.append("【知识").append(i + 1).append("】").append(context.get(i)).append("\n");
-                }
-            } else {
-                userMsg.append("（无匹配知识）\n");
+            try {
+                outputStream.flush();
+            } catch (Exception e) {
+                log.debug("[streamChatWithOutputStream] flush失败，客户端已断开: {}", e.getMessage());
             }
-            // 第二段：JVM 实时数据（动态价格/状态）— 始终追加
-            userMsg.append("\n【实时菜单数据（价格/状态以这部分为准）】\n");
-            userMsg.append(goodsPriceMemoryService.buildPromptText());
-            userMsg.append("\n用户问题：").append(message).append("\n请根据以上知识回答。");
-            String userMessage = userMsg.toString();
-            log.info("[ServiceImpl-L4] 双提示词Prompt构建完成，systemPrompt长度={}字符, userMessage长度={}字符", systemPrompt.length(), userMessage.length());
-
-            // ===== [L5] LLM 调用 =====
-            log.info("[ServiceImpl-L5] 开始创建 ChatClient 并调用 LLM...");
-            ChatClient client = ChatClient.builder(chatModel).build();
-
-            final AtomicBoolean emitterDead = new AtomicBoolean(false);
-            final AtomicInteger chunkCount = new AtomicInteger(0);
-
-            emitter.onCompletion(() -> {
-                log.info("[ServiceImpl-emitter] onCompletion 回调触发");
-                emitterDead.set(true);
-            });
-            emitter.onTimeout(() -> {
-                log.warn("[ServiceImpl-emitter] onTimeout 回调触发! 120秒超时!");
-                emitterDead.set(true);
-            });
-            emitter.onError((ex) -> {
-                log.error("[ServiceImpl-emitter] onError 回调触发! error={}", ex.getMessage(), ex);
-                emitterDead.set(true);
-            });
-
-            log.info("[ServiceImpl-L5] 即将调用 client.prompt().stream().content()...");
-            long llmCallStart = System.currentTimeMillis();
-
-            client.prompt()
-                    .system(systemPrompt)
-                    .user(userMessage)
-                    .options(OpenAiChatOptions.builder()
-                            .temperature(Double.valueOf(0.01))
-                            .topP(Double.valueOf(0.1))
-                            .build())
-                    .stream()
-                    .content()
-                    .doOnNext(chunk -> {
-                        if (emitterDead.get()) {
-                            log.warn("[ServiceImpl-LLM-chunk] emitterDead=true，丢弃chunk");
-                            return;
-                        }
-                        if (chunk != null && !chunk.isEmpty()) {
-                            // 清洗脏数据
-                            chunk = cleanModelOutput(chunk);
-                            if (chunk.isEmpty()) return;
-
-                            int idx = chunkCount.incrementAndGet();
-                            fullResponse.append(chunk);
-                            byte[] chunkBytes = chunk.getBytes(StandardCharsets.UTF_8);
-                            log.info("[ServiceImpl-LLM-chunk#{}] 收到chunk: 字符数={} 字节数(UTF-8)={} 内容='{}'",
-                                    idx, chunk.length(), chunkBytes.length, chunk.replaceAll("\n", "\\n"));
-                            try {
-                                emitter.send(SseEmitter.event().name("message").data(chunk));
-                                log.info("[ServiceImpl-SSE-send] chunk#{} SSE发送成功", idx);
-                            } catch (Exception e) {
-                                log.error("[ServiceImpl-SSE-send] chunk#{} SSE发送失败: {}", idx, e.getMessage(), e);
-                            }
-                        }
-                    })
-                    .doOnComplete(() -> {
-                        long llmCallEnd = System.currentTimeMillis();
-                        log.info("[ServiceImpl-doOnComplete] LLM完成! 耗时={}ms chunk数={} 响应长度={}",
-                                llmCallEnd - llmCallStart, chunkCount.get(), fullResponse.length());
-                        if (emitterDead.get()) return;
-                        if (fullResponse.length() == 0) {
-                            try { emitter.send(SseEmitter.event().name("message").data("抱歉，AI 服务暂时不可用，请稍后再试。")); } catch (Exception ignored) {}
-                        } else {
-                            try { emitter.send(SseEmitter.event().name("done").data("[DONE]")); } catch (Exception e) { log.error("done事件发送失败", e); }
-                            saveMessage(finalSessionId, "assistant", fullResponse.toString());
-                        }
-                        try { emitter.complete(); } catch (Exception e) { log.error("emitter.complete失败", e); }
-                    })
-                    .doOnError(e -> {
-                        log.error("[ServiceImpl-doOnError] AI流式聊天异常! userId={} sessionId={} error={}",
-                                userId, finalSessionId, e.getMessage(), e);
-                        log.error("[ServiceImpl-doOnError] 异常类型: {}", e.getClass().getName());
-                        log.error("[ServiceImpl-doOnError] 此时已收到{}个chunk fullResponse长度={}", chunkCount.get(), fullResponse.length());
-                        if (emitterDead.get()) {
-                            log.warn("[ServiceImpl-doOnError] emitterDead=true，不发送错误消息");
-                            return;
-                        }
-                        try {
-                            log.info("[ServiceImpl-doOnError] 发送错误提示给前端");
-                            emitter.send(SseEmitter.event().data("抱歉，AI 服务暂时不可用，请稍后再试。"));
-                            emitter.complete();
-                            log.info("[ServiceImpl-doOnError] 错误提示发送成功，emitter已关闭");
-                        } catch (Exception ex) {
-                            log.error("[ServiceImpl-doOnError] 发送错误提示也失败了: {}", ex.getMessage(), ex);
-                        }
-                    })
-                    .doOnCancel(() -> {
-                        log.warn("[ServiceImpl-doOnCancel] 流被取消! 已收到{}个chunk fullResponse长度={}",
-                                chunkCount.get(), fullResponse.length());
-                    })
-                    .subscribe();
-
-            log.info("[ServiceImpl-L5] subscribe() 已提交，等待 LLM 响应...");
 
         } catch (Exception e) {
-            log.error("[ServiceImpl-异常] AI聊天请求处理失败: userId={} sessionId={} message='{}'",
-                    userId, sessionId, message, e);
-            log.error("[ServiceImpl-异常] 异常类型: {} 异常消息: {}", e.getClass().getName(), e.getMessage());
+            log.error("[streamChatWithOutputStream] 异常: {}", e.getMessage(), e);
             try {
-                log.info("[ServiceImpl-异常] 发送异常提示给前端");
-                emitter.send(SseEmitter.event().data("抱歉，AI 服务暂时不可用，请稍后再试。"));
-                emitter.complete();
-                log.info("[ServiceImpl-异常] 异常提示发送成功");
-            } catch (Exception ex) {
-                log.error("[ServiceImpl-异常] 发送异常提示失败: {}", ex.getMessage(), ex);
+                writeSse(outputStream, "message", "抱歉，AI 服务暂时不可用，请稍后再试。");
+                outputStream.flush();
+            } catch (Exception ignored) {}
+        }
+    }
+
+    // ======================== 核心：内部工具调用循环 ========================
+
+    /**
+     * 执行 LLM + 工具调用循环（无进度回调，供 SseEmitter 路径和测试使用）。
+     */
+    private String executeToolCallLoop(String systemPrompt, String userMessage) {
+        return executeToolCallLoopInternal(systemPrompt, userMessage, null);
+    }
+
+    /**
+     * 执行 LLM + 工具调用循环（带进度回调，供 OutputStream SSE 路径使用）。
+     */
+    private String executeToolCallLoopWithProgress(String systemPrompt, String userMessage, OutputStream os) {
+        return executeToolCallLoopInternal(systemPrompt, userMessage, os);
+    }
+
+    /**
+     * 执行 LLM + 工具调用循环。
+     * 每轮用非流式 call() 拿到完整 ChatResponse，检查是否有 tool_calls：
+     *   - 无 → 返回 content 作为最终答案
+     *   - 有 → 通过 ToolCallingManager.executeToolCalls() 执行工具，将结果追加到消息列表，继续下一轮
+     * 最多执行 MAX_TOOL_ROUND 轮，防止无限循环。
+     *
+     * @param os 可选的 OutputStream，非 null 时向前端发送工具执行进度
+     */
+    private String executeToolCallLoopInternal(String systemPrompt, String userMessage, OutputStream os) {
+        long llmCallStart = System.currentTimeMillis();
+
+        List<Message> messages = new ArrayList<>();
+        messages.add(new org.springframework.ai.chat.messages.SystemMessage(systemPrompt));
+        messages.add(new org.springframework.ai.chat.messages.UserMessage(userMessage));
+
+        String finalAnswer = null;
+
+        for (int round = 0; round <= MAX_TOOL_ROUND; round++) {
+            log.info("[ToolLoop-{}] 开始第{}轮 LLM 调用，消息数={}", round, round, messages.size());
+
+            ToolCallback[] toolCallbacks = org.springframework.ai.tool.method.MethodToolCallbackProvider
+                    .builder().toolObjects(aiChatTools).build().getToolCallbacks();
+
+            ToolCallingChatOptions chatOptions = DefaultToolCallingChatOptions.builder()
+                    .toolCallbacks(toolCallbacks)
+                    .temperature(Double.valueOf(0.01))
+                    .topP(Double.valueOf(0.1))
+                    .build();
+
+            ChatResponse chatResponse = ChatClient.builder(chatModel).build()
+                    .prompt()
+                    .messages(messages)
+                    .options(chatOptions)
+                    .call()
+                    .chatResponse();
+
+            if (chatResponse == null) {
+                log.error("[ToolLoop-{}] chatResponse 为 null", round);
+                return "抱歉，AI 服务暂时不可用，请稍后再试。";
+            }
+
+            List<Generation> generations = chatResponse.getResults();
+            if (generations == null || generations.isEmpty()) {
+                log.error("[ToolLoop-{}] generations 为空", round);
+                return "抱歉，AI 服务暂时不可用，请稍后再试。";
+            }
+
+            Generation lastGen = generations.get(generations.size() - 1);
+            AssistantMessage assistantMessage = lastGen.getOutput();
+            String content = assistantMessage.getText();
+            List<AssistantMessage.ToolCall> toolCalls = assistantMessage.getToolCalls();
+
+            log.info("[ToolLoop-{}] LLM 返回: contentLen={} toolCallCount={}",
+                    round,
+                    content != null ? content.length() : 0,
+                    toolCalls != null ? toolCalls.size() : 0);
+
+            if (toolCalls != null && !toolCalls.isEmpty()) {
+                for (AssistantMessage.ToolCall tc : toolCalls) {
+                    log.info("[ToolLoop-{}]   toolCall: id={} name={} arguments={}",
+                            round, tc.id(), tc.name(), tc.arguments());
+                }
+            }
+
+            messages.add(assistantMessage);
+
+            // 通过 ToolCallingManager 执行工具
+            boolean hasToolCalls = toolCalls != null && !toolCalls.isEmpty();
+            if (hasToolCalls && os != null) {
+                // 向前端发送工具执行进度
+                String toolName = toolCalls.get(0).name();
+                String progressMsg = switch (toolName) {
+                    case "prepareOrder" -> "正在获取您的收货地址...";
+                    case "queryGoodsInfo", "searchGoods", "queryAllGoodsPrice" -> "正在查询菜品信息...";
+                    case "createOrder" -> "正在为您下单...";
+                    case "cancelOrder" -> "正在处理取消订单...";
+                    case "queryUserOrders", "queryOrderDetail" -> "正在查询订单信息...";
+                    case "queryUserInfo" -> "正在查询用户信息...";
+                    case "queryGoodsReview" -> "正在查询评价...";
+                    default -> "正在处理中...";
+                };
+                writeSse(os, "thinking", progressMsg);
+            }
+
+            try {
+                ToolCallingChatOptions toolOptions = DefaultToolCallingChatOptions.builder()
+                        .toolCallbacks(toolCallbacks).build();
+                ToolExecutionResult toolResult = toolCallingManager.executeToolCalls(
+                        new Prompt(messages, toolOptions), chatResponse);
+
+                if (toolResult != null) {
+                    List<Message> toolResultMessages = toolResult.conversationHistory();
+                    if (toolResultMessages != null && !toolResultMessages.isEmpty()) {
+                        messages.addAll(toolResultMessages);
+                        log.info("[ToolLoop-{}] 工具执行完成，新增{}条消息，总消息数={}", round, toolResultMessages.size(), messages.size());
+                        continue;
+                    }
+                }
+            } catch (Exception e) {
+                log.debug("[ToolLoop-{}] ToolCallingManager 未找到工具: {}", round, e.getMessage());
+            }
+
+            // 无工具调用 → 最终回答
+            finalAnswer = content;
+            log.info("[ToolLoop-{}] 无工具调用，最终回答长度={}", round, finalAnswer != null ? finalAnswer.length() : 0);
+            break;
+        }
+
+        if (finalAnswer == null) {
+            log.warn("[ToolLoop] 工具循环结束但 finalAnswer 为空（可能达到最大轮次 {}），使用兜底文案", MAX_TOOL_ROUND);
+            finalAnswer = "抱歉，AI 服务暂时不可用，请稍后再试。";
+        }
+
+        long llmCallEnd = System.currentTimeMillis();
+        log.info("[ToolLoop] 完成! 耗时={}ms 最终回答长度={}", llmCallEnd - llmCallStart, finalAnswer.length());
+        return finalAnswer;
+    }
+
+    // ======================== Prompt 构建 ========================
+
+    private String buildSystemPrompt() {
+        return """
+                你是"广记叉烧"品牌的智能客服助手，名字叫"小广"。
+
+                ## 身份设定
+                - 你是广记叉烧外卖平台的专属智能客服
+                - 绝对不要透露你是任何大模型、AI模型、语言模型的名称或技术细节
+                - 如果被问"你是谁"，回答："你好！我是小广，广记叉烧的智能客服助手～"
+
+                ## 语言风格
+                - 使用中文回答，亲切自然，有礼貌
+                - 善用emoji让对话更生动（适度使用🔥🥢🍖等）
+                - 回答简洁明了，不要长篇大论
+                - **绝对禁止将中文转换为拼音**，地址、姓名、地名等必须使用工具返回的原始中文，一个拼音字母都不能出现
+
+                ## 工具使用规则
+                你拥有直接查询数据库的能力。当用户的问题涉及以下情况时，**必须调用对应工具获取真实数据，禁止只回复文字**：
+
+                - **查菜品信息**（价格、库存、描述）→ 调用 queryGoodsInfo 或 searchGoods
+                - **查所有菜品价格**（用户问"有什么好吃的"、"菜单"、"推荐"）→ 调用 queryAllGoodsPrice
+                - **查订单状态/物流**（用户问"我的订单"、"我的订单有哪些"）→ 调用 queryUserOrders
+                - **查订单详情**（用户问某个订单的具体信息）→ 调用 queryOrderDetail
+                - **查用户信息**（手机号查用户）→ 调用 queryUserInfo
+                - **查菜品评价**（用户问"这个菜好不好吃"）→ 调用 queryGoodsReview
+                - **下单** → 调用 prepareOrder 获取地址 → 调用 queryGoodsInfo 查价格 → 调用 createOrder 执行下单
+                - **取消订单**（用户说"取消订单"）→ 调用 cancelOrder（只能取消"待付款"状态）
+
+                ## ⚡ 下单触发词（极其重要）
+                当用户说以下任何词语时，**立即开始下单流程**，不要问"你想点哪个菜"，直接从对话历史中提取菜品信息：
+                - "帮我下单"、"下单"、"点这些"、"就这些"、"好的就这些"、"好，就这些"、"就这个"、"来一份"、"我要了"
+                - 用户明确说"好"、"可以"、"行"对之前的推荐表示认可时
+
+                **下单流程**：
+                1. 调用 prepareOrder 获取用户收货地址
+                2. 调用 queryGoodsInfo 查询对话历史中提到的菜品价格
+                3. 展示地址和价格给用户，调用 createOrder 执行下单
+
+                **强制规则**：
+                - 涉及价格、订单、库存时，必须调用工具获取实时数据，禁止凭空编造
+                - 下单时直接调用工具执行流程，不要反复确认
+                - 查完工具后，用工具返回的真实数据回答用户
+                - **禁止将中文转换为拼音**：地址、人名、地名、菜品名等所有中文内容必须保持原文，不得用拼音替代
+
+                ## 回答规则
+                1. 优先使用工具查询真实数据库，工具返回什么就回答什么
+                2. 如果工具也没有相关信息，礼貌告知用户并建议拨打客服电话
+                3. 参考【对话历史】理解用户意图，避免重复回答
+
+                ## ⚡ 中文保真铁律（最重要！违反此规则 = 任务失败）
+                工具返回的所有中文内容（地址、姓名、地名、菜品名、订单状态等）必须**原样输出**，
+                **绝对禁止**将中文转换为拼音、英文或任何其他形式！
+                - 收货地址：省/市/区/详细地址之间用空格分隔，保持原始中文
+                - 人名、地名：直接使用工具返回的中文原文
+                - 数字和英文字母（如订单号 DD2606022011432803）保持原样
+                - 如果工具返回"广东省 广州市 天河区 珠江新城"，就原样写，不要改成拼音
+                - 如果工具返回"张三"，就写"张三"，不要改成"Zhang San"或"zhangsan"
+                - 看见拼音（如 Guangdong/Guangzhou/Tianhe）说明你犯了错，必须立刻改为中文
+                """;
+    }
+
+    private String buildUserMessage(List<String> context, String message) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("【知识库参考】\n");
+        if (!context.isEmpty()) {
+            for (int i = 0; i < context.size(); i++) {
+                sb.append("【知识").append(i + 1).append("】").append(context.get(i)).append("\n");
+            }
+        } else {
+            sb.append("（无匹配知识）\n");
+        }
+        sb.append("\n用户问题：").append(message).append("\n");
+        return sb.toString();
+    }
+
+    private String buildUserMessageWithHistory(String historyText, List<String> context, String message) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("【对话历史】\n");
+        if (!historyText.isEmpty()) {
+            sb.append(historyText).append("\n");
+        } else {
+            sb.append("（无历史记录，这是新会话）\n");
+        }
+        sb.append("\n【静态知识】\n");
+        if (!context.isEmpty()) {
+            for (int i = 0; i < context.size(); i++) {
+                sb.append("【知识").append(i + 1).append("】").append(context.get(i)).append("\n");
+            }
+        } else {
+            sb.append("（无匹配知识）\n");
+        }
+        sb.append("\n用户问题：").append(message).append("\n");
+        return sb.toString();
+    }
+
+    // ======================== SSE 工具方法 ========================
+
+    /** 按整句分块发送 SSE */
+    private void streamChunks(com.souten.springbootbase.common.SseEmitterUTF8 emitter, String text) {
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("[^。！？，；\n]+[。！？，；\n]?");
+        java.util.regex.Matcher matcher = pattern.matcher(text);
+        while (matcher.find()) {
+            String chunk = matcher.group();
+            if (!chunk.isEmpty()) {
+                try {
+                    emitter.send(SseEmitter.event().name("message").data(chunk));
+                } catch (Exception e) {
+                    log.error("[streamChunks] SSE发送失败: {}", e.getMessage(), e);
+                    return;
+                }
             }
         }
     }
+
+    private void emitterSend(com.souten.springbootbase.common.SseEmitterUTF8 emitter, String name, String data) {
+        try {
+            emitter.send(SseEmitter.event().name(name).data(data));
+        } catch (Exception e) {
+            log.error("[emitterSend] {} 事件发送失败: {}", name, e.getMessage(), e);
+        }
+    }
+
+    private void safeComplete(com.souten.springbootbase.common.SseEmitterUTF8 emitter) {
+        try {
+            emitter.complete();
+        } catch (Exception e) {
+            log.error("[safeComplete] emitter.complete 失败: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 直接写 UTF-8 字节到 OutputStream，格式：event:&lt;name&gt;\ndata:&lt;data&gt;\n\n
+     * @return true 写入成功，false 连接已断开
+     */
+    private boolean writeSse(OutputStream os, String eventName, String data) {
+        try {
+            if (eventName != null && !eventName.isEmpty()) {
+                os.write(("event:" + eventName + "\n").getBytes(StandardCharsets.UTF_8));
+            }
+            String[] lines = data.split("\n", -1);
+            for (String line : lines) {
+                os.write(("data:" + line + "\n").getBytes(StandardCharsets.UTF_8));
+            }
+            os.write("\n".getBytes(StandardCharsets.UTF_8));
+            os.flush();
+            return true;
+        } catch (Exception e) {
+            log.warn("[writeSse] SSE连接已断开，停止写入");
+            return false;
+        }
+    }
+
+    // ======================== 其他业务方法（保持不变） ========================
 
     @Override
     public Page<AiFaqVO> getFaqList(Integer pageNum, Integer pageSize, String category) {
@@ -462,194 +704,14 @@ public class AiChatServiceImpl implements AiChatService {
         log.info("[refreshKnowledgeBase] JVM 内存价格数据已刷新，当前{}条", goodsPriceMemoryService.getAll().size());
     }
 
-    @Override
-    public void streamChatWithOutputStream(Long userId, String sessionId, String message, java.io.OutputStream outputStream) {
-        log.info("========== [streamChatWithOutputStream] 入口 ==========");
-        log.info("[入口] userId={} sessionId={} message='{}'", userId, sessionId, message);
+    // ======================== 私有工具方法 ========================
 
-        try {
-            // ===== [L1] 会话处理 =====
-            boolean isNewSession = false;
-            if (sessionId == null || sessionId.isEmpty()) {
-                sessionId = UUID.randomUUID().toString().replace("-", "");
-                isNewSession = true;
-                log.info("[L1] 创建新会话: sessionId={}", sessionId);
-                AiChatSession session = new AiChatSession();
-                session.setSessionId(sessionId);
-                session.setUserId(userId);
-                String title = message.length() > 20 ? message.substring(0, 20) + "..." : message;
-                session.setTitle(title);
-                aiChatSessionMapper.insert(session);
-            } else {
-                LambdaQueryWrapper<AiChatSession> queryWrapper = new LambdaQueryWrapper<>();
-                queryWrapper.eq(AiChatSession::getSessionId, sessionId);
-                AiChatSession session = aiChatSessionMapper.selectOne(queryWrapper);
-                if (session != null) {
-                    LambdaUpdateWrapper<AiChatSession> updateWrapper = new LambdaUpdateWrapper<>();
-                    updateWrapper.eq(AiChatSession::getSessionId, sessionId)
-                            .set(AiChatSession::getUpdateTime, java.time.LocalDateTime.now());
-                    aiChatSessionMapper.update(null, updateWrapper);
-                }
-            }
-
-            final String finalSessionId = sessionId;
-
-            // 发送 sessionId 事件
-            if (isNewSession) {
-                writeSse(outputStream, "sessionId", sessionId);
-            }
-
-            // 保存用户消息
-            saveMessage(finalSessionId, "user", message);
-
-            // ===== [L3] 向量检索 =====
-            List<String> context = nativeVectorSearchService.searchSimilar(message);
-            log.info("[L3] 向量检索完成，返回{}条结果", context.size());
-
-            // ===== [L3.5] 读取对话历史 =====
-            String historyText = buildHistoryText(finalSessionId);
-            log.info("[L3.5] 对话历史: {}字符 | 内容预览: {}", historyText.length(),
-                    historyText.length() > 100 ? historyText.substring(0, 100) + "..." : historyText);
-
-            // ===== [L4] 构建双提示词 Prompt =====
-            String systemPrompt = "你是订餐智能助手「小广」，友好、专业、接地气。\n\n回答规则：\n"
-                    + "1. 必须严格根据下方【静态知识】中的内容回答，不要编造不存在的内容\n"
-                    + "2. 涉及价格、优惠、菜品比较等，必须以【实时菜单数据】中的价格为准\n"
-                    + "3. 如果【静态知识】中确实没有相关信息，才告知用户建议联系客服\n"
-                    + "4. 回答简洁明了，不要遗漏用户问到的每一个问题\n"
-                    + "5. 参考【对话历史】理解用户意图，避免重复回答";
-            StringBuilder userMsg = new StringBuilder();
-            // 第零段：对话历史（让 LLM 知道之前聊了什么）
-            userMsg.append("【对话历史】\n");
-            if (!historyText.isEmpty()) {
-                userMsg.append(historyText).append("\n");
-            } else {
-                userMsg.append("（无历史记录，这是新会话）\n");
-            }
-            // 第一段：向量检索结果（静态语义）
-            userMsg.append("\n【静态知识】\n");
-            if (!context.isEmpty()) {
-                for (int i = 0; i < context.size(); i++) {
-                    userMsg.append("【知识").append(i + 1).append("】").append(context.get(i)).append("\n");
-                }
-            } else {
-                userMsg.append("（无匹配知识）\n");
-            }
-            // 第二段：JVM 实时数据（动态价格/状态）— 始终追加
-            userMsg.append("\n【实时菜单数据（价格/状态以这部分为准）】\n");
-            userMsg.append(goodsPriceMemoryService.buildPromptText());
-            userMsg.append("\n用户问题：").append(message).append("\n请根据以上知识回答。");
-
-            // ===== [L5] LLM 流式调用 =====
-            // 使用阻塞队列实现跨线程安全写入 outputStream
-            // 用 "__DONE__" 标记流结束，避免 CountDownLatch 超时问题
-            final java.util.concurrent.LinkedBlockingQueue<String> chunkQueue = new java.util.concurrent.LinkedBlockingQueue<>();
-            final StringBuilder fullResponse = new StringBuilder();
-            final String DONE_MARKER = "__DONE__";
-
-            ChatClient client = ChatClient.builder(chatModel).build();
-
-            client.prompt()
-                    .system(systemPrompt)
-                    .user(userMsg.toString())
-                    .options(OpenAiChatOptions.builder()
-                            .temperature(Double.valueOf(0.01))
-                            .topP(Double.valueOf(0.1))
-                            .build())
-                    .stream()
-                    .content()
-                    .doOnNext(chunk -> {
-                        if (chunk != null && !chunk.isEmpty()) {
-                            chunk = cleanModelOutput(chunk);
-                            if (!chunk.isEmpty()) {
-                                chunkQueue.offer(chunk);
-                            }
-                        }
-                    })
-                    .doOnComplete(() -> {
-                        log.info("[doOnComplete] LLM完成! 响应长度={}", fullResponse.length());
-                        chunkQueue.offer(DONE_MARKER);
-                    })
-                    .doOnError(e -> {
-                        log.error("[doOnError] LLM异常: {}", e.getMessage(), e);
-                        chunkQueue.offer(DONE_MARKER);
-                    })
-                    .subscribe();
-
-            // 在当前线程中循环取出 chunk 并直接写入 outputStream（UTF-8 字节）
-            // 使用 poll + 超时，避免 LLM 异常时无限阻塞
-            long lastChunkTime = System.currentTimeMillis();
-            while (true) {
-                String chunk = chunkQueue.poll(10, java.util.concurrent.TimeUnit.SECONDS);
-                if (chunk != null) {
-                    lastChunkTime = System.currentTimeMillis();
-                    if (DONE_MARKER.equals(chunk)) {
-                        break;
-                    }
-                    fullResponse.append(chunk);
-                    writeSse(outputStream, "message", chunk);
-                } else if (System.currentTimeMillis() - lastChunkTime > 60_000) {
-                    // 60秒无数据，超时退出
-                    log.warn("[L5] LLM 60秒无数据，超时退出");
-                    break;
-                }
-            }
-
-            // 发送结束标记
-            if (fullResponse.length() == 0) {
-                writeSse(outputStream, "message", "抱歉，AI 服务暂时不可用，请稍后再试。");
-            } else {
-                writeSse(outputStream, "done", "[DONE]");
-                saveMessage(finalSessionId, "assistant", fullResponse.toString());
-            }
-            outputStream.flush();
-
-        } catch (Exception e) {
-            log.error("[streamChatWithOutputStream] 异常: {}", e.getMessage(), e);
-            try {
-                writeSse(outputStream, "message", "抱歉，AI 服务暂时不可用，请稍后再试。");
-                outputStream.flush();
-            } catch (Exception ignored) {}
-        }
-    }
-
-    /**
-     * 直接写 UTF-8 字节到 OutputStream，完全控制编码。
-     * 格式：event:<name>\ndata:<data>\n\n
-     */
-    private void writeSse(java.io.OutputStream os, String eventName, String data) {
-        try {
-            if (eventName != null && !eventName.isEmpty()) {
-                os.write(("event:" + eventName + "\n").getBytes(StandardCharsets.UTF_8));
-            }
-            // 处理多行 data
-            String[] lines = data.split("\n", -1);
-            for (String line : lines) {
-                os.write(("data:" + line + "\n").getBytes(StandardCharsets.UTF_8));
-            }
-            os.write("\n".getBytes(StandardCharsets.UTF_8));
-            os.flush();
-        } catch (Exception e) {
-            log.warn("[writeSse] 写入失败: {}", e.getMessage());
-        }
-    }
-
-    /**
-     * 清洗模型输出中的脏数据：
-     * 1. 去除不可见控制字符（保留换行、制表符）
-     * 2. 去除模型可能泄露的角色标记（Assistant:、user:、pérdida 等）
-     * 3. 去除乱码替换字符 U+FFFD
-     */
     private String cleanModelOutput(String raw) {
         if (raw == null || raw.isEmpty()) return raw;
         String cleaned = raw
-                // 去除 Unicode 控制字符（保留 \n \r \t）
                 .replaceAll("[\\p{Cc}&&[^\\n\\r\\t]]", "")
-                // 去除替换字符（U+FFFD，乱码时出现）
                 .replace("�", "")
-                // 去除模型可能输出的角色标记行
                 .replaceAll("(?m)^(Assistant|assistant|USER|User|user)\\s*[:：].*", "")
-                // 去除 pérdida 等错误标记
                 .replaceAll("(?i)pérdida", "")
                 .replaceAll("(?i)perdida", "")
                 .trim();
@@ -659,12 +721,6 @@ public class AiChatServiceImpl implements AiChatService {
         return cleaned;
     }
 
-    /**
-     * 从 DB 读取最近 N 条对话历史，拼接为文本供 LLM 参考。
-     * 格式：
-     *   用户：xxx
-     *   助手：xxx
-     */
     private String buildHistoryText(String sessionId) {
         try {
             LambdaQueryWrapper<AiChatMessage> query = new LambdaQueryWrapper<>();
@@ -674,15 +730,13 @@ public class AiChatServiceImpl implements AiChatService {
                  .last("LIMIT " + HISTORY_MESSAGE_LIMIT);
             List<AiChatMessage> messages = aiChatMessageMapper.selectList(query);
             if (messages.isEmpty()) return "";
-            // 倒序恢复为正序
             Collections.reverse(messages);
             StringBuilder sb = new StringBuilder();
             for (AiChatMessage msg : messages) {
                 String role = "assistant".equals(msg.getRole()) ? "助手" : "用户";
                 String content = msg.getContent();
-                // 解码 HTML 实体（saveMessage 时做了 htmlEscape）
                 if (content != null) {
-                    content = org.springframework.web.util.HtmlUtils.htmlUnescape(content);
+                    content = HtmlUtils.htmlUnescape(content);
                 }
                 sb.append(role).append("：").append(content).append("\n");
             }

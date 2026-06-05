@@ -2,9 +2,12 @@ package com.souten.springbootbase.config;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.web.client.RestClientCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
@@ -42,7 +45,7 @@ public class AiChatConfig {
             """;
 
     @Bean("aiChatClientBean")
-    public ChatClient aiChatClient(ChatModel chatModel) {
+    public ChatClient aiChatClient(@Qualifier("anthropicChatModel") ChatModel chatModel) {
         return ChatClient.builder(chatModel).build();
     }
 
@@ -53,6 +56,18 @@ public class AiChatConfig {
             requestFactory.setConnectTimeout(Duration.ofSeconds(60));
             requestFactory.setReadTimeout(Duration.ofMinutes(5));
             builder.requestFactory(requestFactory);
+
+            // LongCat uses Bearer auth, but Spring AI's Anthropic client sends x-api-key.
+            // Intercept and convert the header.
+            builder.requestInterceptor((request, body, execution) -> {
+                var headers = request.getHeaders();
+                var apiKeys = headers.get("x-api-key");
+                if (apiKeys != null && !apiKeys.isEmpty()) {
+                    headers.remove("x-api-key");
+                    headers.set(HttpHeaders.AUTHORIZATION, "Bearer " + apiKeys.get(0));
+                }
+                return execution.execute(request, body);
+            });
         };
     }
 }
